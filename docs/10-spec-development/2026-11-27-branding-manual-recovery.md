@@ -171,3 +171,41 @@ before merge. Branding remains the current checkpoint. The receipt supersedes
 only the tested stacked source's hosted-pending statement and PR128's earlier
 unmerged status; physical, inventory-completion, installation, recovery and
 deployment gates remain open.
+
+## PR129 exact retargeted acceptance and merge · 2026-12-02
+
+The exact retargeted head `a2b8379b9d3980052887dffbf5f36c3987ecc874`
+on main `ed8057b2b473911574f97050ce24ac537716118f` passed
+[CI45971834314](https://github.com/IzignaMx/open-cycling-workshop/actions/runs/45971834314)
+and all five companion workflows. The synthetic merge
+`22ffe8095e646e6567ea035e72d14e03256fbc92` and merged main
+`d007ae638270c71ee3062bf698ed3bdda36749cf` were verified to share tree
+`330133a55606a0e91fbb5c0f4d3a0a1fcf09b408`.
+
+Actual Python artifact `15185878469` SHA-256
+`6d669c0423b6da797a2e2623b9ead3621e15c85f62e627b5074309206194d7e8`
+was downloaded and inspected. Both exact-source receipts passed: **6,814
+passes / 58 intentional skips**, with zero failures, errors, unexpected skips
+or unrun cases. Primary and independent cleanup verified owned resources
+absent in both shards.
+
+Actual direct browser artifact `15187436504` SHA-256
+`e57604224ba9baa9098f293db7f60faea853dd6ed1841ded21e1517b6cd9c3f7`
+and aggregate `15188261792` SHA-256
+`d3d8e252b8915f3c6be09a16a5f456cb62f9d6525137c116f3230ef9383b6ce5`
+were downloaded and their embedded reports independently inspected. Each
+contains **147/147** passes at retry zero, with zero unexpected outcomes,
+flakes, skips or errors; branding 21, inventory 17, administration 16 and
+source-completion one. Both safe branding receipts confirm
+`fencedDigestCalls: [2, 4]`, `reads: 3` and `recovered: true`.
+The source-completion receipts retain validated login, issued/stored equality,
+zero navigations, no service-worker response, preserved journal and two
+distinct server orders.
+
+All 12 exact checks succeeded, the three production files were reviewed again
+without blocking findings, and PR129 merged to main. Fresh-main
+[CI46977841880](https://github.com/IzignaMx/open-cycling-workshop/actions/runs/46977841880)
+was in progress at observation. PR130 was separately retargeted to main; it
+requires a new exact hosted qualification and review. The operational,
+physical, inventory-completion, capacity, installation, recovery and deployment
+gates remain open.
