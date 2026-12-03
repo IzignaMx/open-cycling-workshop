@@ -2,6 +2,27 @@ schema: 1
 
 current_checkpoint: inventory_shop_workshop_plan_20261127
 
+r03_t001_shared_product_identity_20261203:
+  status: implemented_pending_evidence
+  task: R03-T001
+  evidence: docs/02-technical-architecture/2026-12-03-shared-product-identity.md
+  base: 31f0fafc5e0facadd80bd89c389a891205ed0c50
+  migration: 0014_additive_forward_only
+  api: POST_products_extended_PATCH_products_archive_versioned_CAS
+  new_tests: 33_RED_then_GREEN_sqlite
+  head_pins_updated: quotes_identity_branding_cutover_readers_accept_0014
+  contracts: openapi_and_typescript_client_regenerated
+  local_static: ruff_mypy_nonplatform_prettier_clean
+  local_frontend: typecheck_ok_core_1873_passed
+  local_backend_suites: inventory_quotes_openapi_db_cutover_passed_windows
+  postgresql_18_races: pending
+  linux_full_python_shards: pending
+  browser_journeys: pending
+  catalog_management_UI: pending_second_slice
+  hosted_candidate: pending
+  release: V0.1_partial
+  deployment: not_performed
+
 local_docker_qualification_20261202:
   status: partial
   evidence: docs/10-spec-development/2026-12-02-local-docker-qualification.md

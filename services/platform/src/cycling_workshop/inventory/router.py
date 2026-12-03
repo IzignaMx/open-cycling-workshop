@@ -22,11 +22,18 @@ from cycling_workshop.inventory.schemas import (
     InventoryMovementPageResponse,
     MovementCreateRequest,
     MovementResponse,
+    ProductArchiveRequest,
     ProductCreateRequest,
     ProductResponse,
+    ProductUpdateRequest,
     StockResponse,
 )
-from cycling_workshop.inventory.service import authorize_location, record_movement, scoped_product
+from cycling_workshop.inventory.service import (
+    authorize_location,
+    record_movement,
+    require_product_location,
+    scoped_product,
+)
 from cycling_workshop.shared.ids import new_id
 from cycling_workshop.sync.writes import lock_writer
 from cycling_workshop.tenancy.models import LocationRecord
@@ -53,8 +60,9 @@ def create_product(
     admission: Annotated[WriteAdmission, Depends(write_admission)],
 ) -> ProductResponse:
     principal = lock_writer(session, principal, admission)
-    authorize_location(principal, "inventory.write", payload.location_id)
-    _require_location(session, principal, payload.location_id)
+    if payload.location_id is not None:
+        authorize_location(principal, "inventory.write", payload.location_id)
+        _require_location(session, principal, payload.location_id)
     product = Product.create(
         product_id=payload.product_id or new_id(),
         organization_id=principal.organization_id,
@@ -62,14 +70,93 @@ def create_product(
         sku=payload.sku,
         name=payload.name,
         unit=payload.unit,
+        category=payload.category,
+        brand=payload.brand,
+        ean=payload.ean,
+        stock_policy=payload.stock_policy,
+        attributes=payload.attributes,
     )
     try:
         SqlAlchemyInventoryRepository(session).add_product(product)
         commit_admitted(session, principal, admission)
     except IntegrityError as exc:
         session.rollback()
-        raise ApiError(409, "product_conflict", "product identifier or SKU already exists") from exc
+        raise ApiError(
+            409, "product_conflict", "product identifier, SKU or EAN already exists"
+        ) from exc
     return ProductResponse.model_validate(product)
+
+
+def _scoped_product_for_update(session: Session, principal: Principal, product_id: str) -> Product:
+    product = scoped_product(
+        SqlAlchemyInventoryRepository(session),
+        principal,
+        product_id,
+        capability="inventory.write",
+        for_update=True,
+    )
+    authorize_location(principal, "inventory.write", product.location_id)
+    return product
+
+
+def _commit_product(
+    session: Session,
+    principal: Principal,
+    admission: WriteAdmission,
+    product: Product,
+) -> ProductResponse:
+    try:
+        SqlAlchemyInventoryRepository(session).update_product(product)
+        commit_admitted(session, principal, admission)
+    except IntegrityError as exc:
+        session.rollback()
+        raise ApiError(409, "product_conflict", "EAN already belongs to another product") from exc
+    return ProductResponse.model_validate(product)
+
+
+@router.patch("/products/{product_id}", response_model=ProductResponse)
+def update_product(
+    product_id: Annotated[str, Path(min_length=1, max_length=36)],
+    payload: ProductUpdateRequest,
+    principal: Annotated[Principal, Depends(require_capability("inventory.write"))],
+    session: Annotated[Session, Depends(get_session)],
+    admission: Annotated[WriteAdmission, Depends(write_admission)],
+) -> ProductResponse:
+    principal = lock_writer(session, principal, admission)
+    product = _scoped_product_for_update(session, principal, product_id)
+    if product.status != "active":
+        raise ApiError(409, "product_archived", "archived products accept no edits")
+    if product.version != payload.version:
+        raise ApiError(409, "product_version_conflict", "product was changed by another writer")
+    edited = product.edit(
+        name=payload.name,
+        unit=payload.unit,
+        category=payload.category,
+        brand=payload.brand,
+        ean=payload.ean,
+        stock_policy=payload.stock_policy,
+        attributes=payload.attributes,
+    )
+    return _commit_product(session, principal, admission, edited)
+
+
+@router.post("/products/{product_id}/archive", response_model=ProductResponse)
+def archive_product(
+    product_id: Annotated[str, Path(min_length=1, max_length=36)],
+    payload: ProductArchiveRequest,
+    principal: Annotated[Principal, Depends(require_capability("inventory.write"))],
+    session: Annotated[Session, Depends(get_session)],
+    admission: Annotated[WriteAdmission, Depends(write_admission)],
+) -> ProductResponse:
+    """One-way archive: history and pending references are preserved, new effects stop."""
+    principal = lock_writer(session, principal, admission)
+    product = _scoped_product_for_update(session, principal, product_id)
+    if product.version != payload.version:
+        raise ApiError(409, "product_version_conflict", "product was changed by another writer")
+    archived = product.archive()
+    if archived is product:
+        return ProductResponse.model_validate(product)
+    return _commit_product(session, principal, admission, archived)
 
 
 @router.get("/products", response_model=list[ProductResponse])
@@ -78,6 +165,7 @@ def list_products(
     location_id: Annotated[str, Query(min_length=1, max_length=36, pattern=r"^[^\x00]+$")],
     limit: Annotated[int, Query(ge=1, le=200)] = 100,
     offset: Annotated[int, Query(ge=0, le=2147483647)] = 0,
+    include_archived: Annotated[bool, Query()] = False,
 ) -> list[ProductResponse]:
     authorize_location(read.principal, "inventory.read", location_id)
     _require_location(read.session, read.principal, location_id)
@@ -86,6 +174,7 @@ def list_products(
         location_id=location_id,
         limit=limit,
         offset=offset,
+        include_archived=include_archived,
     )
     return [ProductResponse.model_validate(product) for product in products]
 
@@ -97,10 +186,11 @@ def get_stock(
 ) -> StockResponse:
     repository = SqlAlchemyInventoryRepository(read.session)
     product = scoped_product(repository, read.principal, product_id, capability="inventory.read")
+    location_id = require_product_location(product)
     return StockResponse(
         product_id=product.product_id,
         organization_id=product.organization_id,
-        location_id=product.location_id,
+        location_id=location_id,
         available_quantity=repository.available_quantity(
             product_id=product.product_id,
             organization_id=product.organization_id,
@@ -138,20 +228,21 @@ def get_movements(
         product_id,
         capability="inventory.read",
     )
+    location_id = require_product_location(product)
     cursor = (
         None
         if before is None
         else decode_cursor(
             before,
             organization_id=product.organization_id,
-            location_id=product.location_id,
+            location_id=location_id,
             product_id=product.product_id,
         )
     )
     return read_movement_page(
         read.session,
         organization_id=product.organization_id,
-        location_id=product.location_id,
+        location_id=location_id,
         product_id=product.product_id,
         limit=limit,
         before=cursor,

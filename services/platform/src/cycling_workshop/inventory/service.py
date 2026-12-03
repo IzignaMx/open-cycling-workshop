@@ -50,6 +50,17 @@ def _conflict(message: str) -> ApiError:
     return ApiError(409, "inventory_conflict", message)
 
 
+def require_product_location(product: Product) -> str:
+    """Shared identities (no location) have no per-location holdings before R03-T005."""
+    if product.location_id is None:
+        raise ApiError(
+            409,
+            "product_location_required",
+            "shared products hold stock per location in R03-T005",
+        )
+    return product.location_id
+
+
 def record_movement(
     session: Session,
     principal: Principal,
@@ -79,11 +90,16 @@ def record_movement(
         capability="inventory.write",
         for_update=True,
     )
+    if product.status != "active":
+        # Archived identities keep every historical reference and pending
+        # reference, but accept no new stock effect.
+        raise ApiError(409, "product_archived", "archived products accept no stock movements")
+    location_id = require_product_location(product)
     candidate = InventoryMovement.record(
         movement_id=payload.movement_id,
         product_id=product.product_id,
         organization_id=principal.organization_id,
-        location_id=product.location_id,
+        location_id=location_id,
         kind=payload.kind,
         quantity=payload.quantity,
         actor_id=principal.user_id,
@@ -110,7 +126,7 @@ def record_movement(
         stock = repository.available_quantity(
             product_id=product.product_id,
             organization_id=principal.organization_id,
-            location_id=product.location_id,
+            location_id=location_id,
         )
         if stock < payload.quantity:
             raise _conflict("insufficient available stock")
@@ -145,7 +161,7 @@ def record_movement(
                 movement_id=new_id(),
                 product_id=product.product_id,
                 organization_id=principal.organization_id,
-                location_id=product.location_id,
+                location_id=location_id,
                 kind=MovementKind.ADJUST,
                 quantity=-payload.quantity,
                 actor_id=principal.user_id,

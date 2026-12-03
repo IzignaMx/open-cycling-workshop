@@ -170,7 +170,7 @@ def test_empty_upgrade_has_generated_dialect_schema(identity_migration_database)
         for constraint in inspect(engine).get_check_constraints("quote_operations")
     }
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0013"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0014"
 
 
 def test_seeded_upgrade_preserves_bytes_and_regenerates_counts(identity_migration_database):
@@ -184,6 +184,17 @@ def test_seeded_upgrade_preserves_bytes_and_regenerates_counts(identity_migratio
     after = snapshot(engine)
     before.pop("alembic_version")
     after.pop("alembic_version")
+    # 0014 widened products with identity defaults (category, policy, status...);
+    # every 0012 column must stay byte-identical.
+    legacy_products = before.pop("products")
+    widened_products = after.pop("products")
+    legacy_columns = list(legacy_products[0])
+    assert [
+        {column: row[column] for column in legacy_columns} for row in widened_products
+    ] == legacy_products
+    assert all(
+        row["status"] == "active" and row["stock_policy"] == "stocked" for row in widened_products
+    )
     assert before == after
     assert_generated_schema(engine)
     with engine.connect() as connection:

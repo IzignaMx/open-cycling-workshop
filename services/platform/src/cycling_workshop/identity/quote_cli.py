@@ -51,7 +51,7 @@ def _require_quote_schema(session: Session) -> None:
     """
     if not inspect(session.connection()).has_table("alembic_version") or list(
         session.scalars(text("SELECT version_num FROM alembic_version"))
-    ) != ["0013"]:
+    ) != ["0014"]:
         raise ApiError(409, "quote_adoption_schema_required", "complete quote schema required")
     try:
         require_order_payload_count_schema(session.connection())

@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-03 · Shared product identity (R03-T001, backend slice)
+
+- Add one organization-wide product/SKU identity for spare parts and retail
+  merchandise: migration `0014` (additive, forward-only) makes `location_id`
+  nullable for shared identities while legacy rows keep their location and history,
+  and adds category, brand, EAN-8/13 (unique per organization when present),
+  an explicit stocked/nonstock/service policy, an active/archived lifecycle and
+  extensible string attributes. See the
+  [ADR](docs/02-technical-architecture/2026-12-03-shared-product-identity.md).
+- Extend `POST /api/v1/inventory/products`, add versioned `PATCH /products/{id}`
+  and idempotent `POST /products/{id}/archive`; archived products accept no edit
+  or stock movement, shared identities answer `product_location_required` for
+  stock until R03-T005. Quote, identity and cutover readers accept revision `0014`.
+  OpenAPI and the generated client are regenerated. The catalog-management UI,
+  PostgreSQL races, Linux shards, browser journeys and hosted qualification remain
+  pending; no release, physical or deployment gate changes.
+
 ## 2026-12-02 · Local Docker qualification of main `85d046d`
 
 - Record the first local run of the virtualization-dependent checks on the

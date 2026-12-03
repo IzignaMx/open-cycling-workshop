@@ -6,7 +6,12 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 
-from cycling_workshop.inventory.domain import MovementKind
+from cycling_workshop.inventory.domain import (
+    STOCK_POLICIES,
+    MovementKind,
+    valid_attributes,
+    valid_ean,
+)
 
 
 class InventoryRequest(BaseModel):
@@ -22,12 +27,40 @@ class InventoryRequest(BaseModel):
         return value
 
 
-class ProductCreateRequest(InventoryRequest):
-    product_id: str | None = None
-    location_id: str = Field(min_length=1, max_length=36)
-    sku: str = Field(min_length=1, max_length=80)
+class _ProductIdentityFields(InventoryRequest):
+    """Editable identity metadata shared by create and update commands."""
+
     name: str = Field(min_length=1, max_length=200)
     unit: str = Field(default="pieza", min_length=1, max_length=30)
+    category: str = Field(default="general", min_length=1, max_length=60)
+    brand: str | None = Field(default=None, min_length=1, max_length=120)
+    ean: str | None = Field(default=None, max_length=17)
+    stock_policy: str = Field(default="stocked", min_length=1, max_length=20)
+    attributes: dict[str, str] | None = None
+
+    @field_validator("ean")
+    @classmethod
+    def checksum_ean(cls, value: str | None) -> str | None:
+        return valid_ean(value)
+
+    @field_validator("stock_policy")
+    @classmethod
+    def admitted_policy(cls, value: str) -> str:
+        if value not in STOCK_POLICIES:
+            raise ValueError("stock_policy must be stocked, nonstock or service")
+        return value
+
+    @field_validator("attributes")
+    @classmethod
+    def bounded_attributes(cls, value: dict[str, str] | None) -> dict[str, str] | None:
+        return valid_attributes(value)
+
+
+class ProductCreateRequest(_ProductIdentityFields):
+    product_id: str | None = None
+    # Absent for an organization-wide identity shared by every authorized location.
+    location_id: str | None = Field(default=None, min_length=1, max_length=36)
+    sku: str = Field(min_length=1, max_length=80)
 
     @field_validator("sku", mode="before")
     @classmethod
@@ -41,6 +74,18 @@ class ProductCreateRequest(InventoryRequest):
         if value is not None:
             return _uuid7(value)
         return None
+
+
+class ProductUpdateRequest(_ProductIdentityFields):
+    """Compare-and-swap replacement of the editable identity fields."""
+
+    # An edit replaces the whole editable set; the client must restate the unit.
+    unit: str = Field(min_length=1, max_length=30)
+    version: StrictInt = Field(ge=1, le=2147483647)
+
+
+class ProductArchiveRequest(InventoryRequest):
+    version: StrictInt = Field(ge=1, le=2147483647)
 
 
 def _uuid7(value: str) -> str:
@@ -83,10 +128,17 @@ class ProductResponse(BaseModel):
 
     product_id: str
     organization_id: str
-    location_id: str
+    location_id: str | None
     sku: str
     name: str
     unit: str
+    category: str
+    brand: str | None
+    ean: str | None
+    stock_policy: str
+    status: str
+    archived_at: datetime | None
+    attributes: dict[str, str] | None
     created_at: datetime
     updated_at: datetime
     version: int

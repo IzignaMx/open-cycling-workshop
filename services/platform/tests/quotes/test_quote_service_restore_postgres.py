@@ -188,7 +188,7 @@ def test_real_restore_preserves_version_one_service_effects_and_fresh_replay(
         verified = verify_backup_bundle(bundle)
         assert verified["status"] == "integrity_checked_not_restored"
         manifest = verified["manifest"]
-        assert manifest["database"]["schema_revisions"] == ["0013"]
+        assert manifest["database"]["schema_revisions"] == ["0014"]
         assert manifest["database"]["postgres_version_num"] == 180004
         assert manifest["restore_tested"] is False
         archive = bundle / manifest["archive"]["file"]
@@ -198,7 +198,7 @@ def test_real_restore_preserves_version_one_service_effects_and_fresh_replay(
         restored = restore_backup_bundle(bundle, target_url, confirm_empty_target=True)
         assert restored["status"] == "database_restore_checked"
         assert restored["backup_sha256"] == manifest["archive"]["sha256"]
-        assert restored["schema_revisions"] == ["0013"]
+        assert restored["schema_revisions"] == ["0014"]
         assert restored["tables_checked"] == len(manifest["database"]["tables"])
         assert restored["application_smoke_tested"] is False
         assert json.loads((bundle / "manifest.json").read_text(encoding="utf-8")) == manifest

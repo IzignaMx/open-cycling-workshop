@@ -77,7 +77,7 @@ def test_additive_quote_migration_and_forward_only_retention(identity_migration_
     command.upgrade(config, "head")
     assert set(inspect(engine).get_table_names()) >= TABLES
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0013"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0014"
         for table, rows in before.items():
             current = list(connection.execute(text(f"SELECT * FROM {table}")).mappings())
             assert len(current) == len(rows)
@@ -258,16 +258,23 @@ def seed_base(engine: Engine):
                 created_at=NOW,
                 updated_at=NOW,
             )
-            insert(
-                connection,
-                "products",
-                id=f"product-{suffix}",
-                organization_id=suffix,
-                location_id=f"location-{suffix}",
-                sku=f"sku-{suffix}",
-                name="Synthetic",
-                created_at=NOW,
-                updated_at=NOW,
+            # Legacy-column insert: this fixture also seeds pre-0014 schemas where the
+            # shared identity columns do not exist yet.
+            connection.execute(
+                text(
+                    "INSERT INTO products (id, organization_id, location_id, sku, name, unit, "
+                    "created_at, updated_at, version) VALUES (:id, :organization_id, :location_id, "
+                    ":sku, :name, 'pieza', :created_at, :updated_at, 1)"
+                ),
+                {
+                    "id": f"product-{suffix}",
+                    "organization_id": suffix,
+                    "location_id": f"location-{suffix}",
+                    "sku": f"sku-{suffix}",
+                    "name": "Synthetic",
+                    "created_at": NOW,
+                    "updated_at": NOW,
+                },
             )
 
 
@@ -721,7 +728,7 @@ def test_downgrade_refuses_before_changes(quote_database):
     with pytest.raises(RuntimeError, match="forward-only"):
         command.downgrade(config, "0011")
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0013"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0014"
         assert {
             table: connection.scalar(text(f"SELECT count(*) FROM {table}")) for table in TABLES
         } == before

@@ -13,6 +13,48 @@ def _as_utc(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
+def _product(record: ProductRecord) -> Product:
+    return Product(
+        product_id=record.id,
+        organization_id=record.organization_id,
+        location_id=record.location_id,
+        sku=record.sku,
+        name=record.name,
+        unit=record.unit,
+        created_at=_as_utc(record.created_at),
+        updated_at=_as_utc(record.updated_at),
+        version=record.version,
+        category=record.category,
+        brand=record.brand,
+        ean=record.ean,
+        stock_policy=record.stock_policy,
+        status=record.status,
+        archived_at=None if record.archived_at is None else _as_utc(record.archived_at),
+        attributes=None if record.attributes is None else dict(record.attributes),
+    )
+
+
+def _product_record(product: Product, record: ProductRecord) -> ProductRecord:
+    """Write identity fields onto a record; id/organization/sku/created_at are immutable."""
+    record.id = product.product_id
+    record.organization_id = product.organization_id
+    record.location_id = product.location_id
+    record.sku = product.sku
+    record.name = product.name
+    record.unit = product.unit
+    record.created_at = product.created_at
+    record.updated_at = product.updated_at
+    record.version = product.version
+    record.category = product.category
+    record.brand = product.brand
+    record.ean = product.ean
+    record.stock_policy = product.stock_policy
+    record.status = product.status
+    record.archived_at = product.archived_at
+    record.attributes = None if product.attributes is None else dict(product.attributes)
+    return record
+
+
 class SqlAlchemyInventoryRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
@@ -20,19 +62,14 @@ class SqlAlchemyInventoryRepository:
     # products -------------------------------------------------------------
 
     def add_product(self, product: Product) -> None:
-        self._session.add(
-            ProductRecord(
-                id=product.product_id,
-                organization_id=product.organization_id,
-                location_id=product.location_id,
-                sku=product.sku,
-                name=product.name,
-                unit=product.unit,
-                created_at=product.created_at,
-                updated_at=product.updated_at,
-                version=product.version,
-            )
-        )
+        self._session.add(_product_record(product, ProductRecord()))
+
+    def update_product(self, product: Product) -> None:
+        """Apply a versioned identity edit/archive; SKU, scope and history never change."""
+        record = self._session.get(ProductRecord, product.product_id)
+        if record is None or record.organization_id != product.organization_id:
+            raise LookupError("product not found")
+        _product_record(product, record)
 
     def get_product(
         self, *, product_id: str, organization_id: str, for_update: bool = False
@@ -44,47 +81,33 @@ class SqlAlchemyInventoryRepository:
         if for_update:
             statement = statement.with_for_update()
         record = self._session.scalar(statement)
-        if record is None:
-            return None
-        return Product(
-            product_id=record.id,
-            organization_id=record.organization_id,
-            location_id=record.location_id,
-            sku=record.sku,
-            name=record.name,
-            unit=record.unit,
-            created_at=_as_utc(record.created_at),
-            updated_at=_as_utc(record.updated_at),
-            version=record.version,
-        )
+        return None if record is None else _product(record)
 
     def list_products(
-        self, *, organization_id: str, location_id: str, limit: int, offset: int
+        self,
+        *,
+        organization_id: str,
+        location_id: str,
+        limit: int,
+        offset: int,
+        include_archived: bool = False,
     ) -> list[Product]:
+        # A shared identity (no location) is visible in every authorized location of
+        # the organization; legacy location-bound products stay where they were created.
+        conditions = [
+            ProductRecord.organization_id == organization_id,
+            (ProductRecord.location_id == location_id) | (ProductRecord.location_id.is_(None)),
+        ]
+        if not include_archived:
+            conditions.append(ProductRecord.status == "active")
         statement = (
             select(ProductRecord)
-            .where(
-                ProductRecord.organization_id == organization_id,
-                ProductRecord.location_id == location_id,
-            )
+            .where(*conditions)
             .order_by(ProductRecord.name, ProductRecord.id)
             .limit(limit)
             .offset(offset)
         )
-        return [
-            Product(
-                product_id=row.id,
-                organization_id=row.organization_id,
-                location_id=row.location_id,
-                sku=row.sku,
-                name=row.name,
-                unit=row.unit,
-                created_at=_as_utc(row.created_at),
-                updated_at=_as_utc(row.updated_at),
-                version=row.version,
-            )
-            for row in self._session.scalars(statement)
-        ]
+        return [_product(row) for row in self._session.scalars(statement)]
 
     def get_movement(self, *, movement_id: str, organization_id: str) -> InventoryMovement | None:
         row = self._session.scalar(
