@@ -28,16 +28,72 @@ export interface InventoryScope {
   organizationId: string
   locationId: string
 }
+export type StockPolicy = 'stocked' | 'nonstock' | 'service'
+export type ProductStatus = 'active' | 'archived'
 export interface InventoryProduct {
   product_id: string
   organization_id: string
-  location_id: string
+  /** null for a shared identity visible in every authorized location. */
+  location_id: string | null
   sku: string
   name: string
   unit: string
+  category: string
+  brand: string | null
+  ean: string | null
+  stock_policy: StockPolicy
+  status: ProductStatus
+  archived_at: string | null
+  attributes: Record<string, string> | null
   created_at: string
   updated_at: string
   version: number
+}
+const STOCK_POLICIES: readonly StockPolicy[] = ['stocked', 'nonstock', 'service']
+const PRODUCT_STATUSES: readonly ProductStatus[] = ['active', 'archived']
+const PRODUCT_FIELDS = [
+  'product_id',
+  'organization_id',
+  'location_id',
+  'sku',
+  'name',
+  'unit',
+  'category',
+  'brand',
+  'ean',
+  'stock_policy',
+  'status',
+  'archived_at',
+  'attributes',
+  'created_at',
+  'updated_at',
+  'version',
+] as const
+/** EAN-8/EAN-13 digits with a valid check digit, or absent. */
+export const validEan = (v: unknown): v is string => {
+  if (v === null) return true
+  if (typeof v !== 'string' || !/^(?:\d{8}|\d{13})$/.test(v)) return false
+  const lead = v.slice(0, -1),
+    check = Number(v.slice(-1)),
+    thirteen = lead.length === 12
+  // EAN-13 weights positions 1,3,...; EAN-8 weights 3,1,...
+  const total = [...lead].reduce(
+    (sum, digit, index) =>
+      sum + Number(digit) * (index % 2 === 0 ? (thirteen ? 1 : 3) : thirteen ? 3 : 1),
+    0,
+  )
+  return (10 - (total % 10)) % 10 === check
+}
+/** Bounded string mapping (variants, compatibility); no executable meaning. */
+export const validAttributes = (v: unknown): v is Record<string, string> | null => {
+  if (v === null) return true
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false
+  const entries = Object.entries(v as Record<string, unknown>)
+  if (entries.length > 32) return false
+  return entries.every(
+    ([key, item]) =>
+      label(key, 64) && label(item as unknown, 200) && key === key.trim() && !key.includes('='),
+  )
 }
 export interface InventoryStock {
   product_id: string
@@ -90,13 +146,19 @@ function object(value: unknown, fields: string[]): Record<string, unknown> {
     failInventory()
   return value as Record<string, unknown>
 }
-function scoped(value: Record<string, unknown>, scope: InventoryScope, productId?: string) {
+function scoped(
+  value: Record<string, unknown>,
+  scope: InventoryScope,
+  productId?: string,
+  sharedLocation = false,
+) {
+  const location = value.location_id
   if (
     !validInventoryId(value.organization_id) ||
-    !validInventoryId(value.location_id) ||
+    !(sharedLocation && location === null ? true : validInventoryId(location)) ||
     !validInventoryId(value.product_id) ||
     value.organization_id !== scope.organizationId ||
-    value.location_id !== scope.locationId ||
+    (location !== null && value.location_id !== scope.locationId) ||
     (productId !== undefined && value.product_id !== productId)
   )
     failInventory()
@@ -244,22 +306,20 @@ export function parseCatalog(raw: string, scope: InventoryScope): InventoryProdu
   if (!Array.isArray(values) || values.length > INVENTORY_PAGE_SIZE) failInventory()
   const seen = new Set<string>()
   return (values as unknown[]).map((value) => {
-    const row = object(value, [
-      'product_id',
-      'organization_id',
-      'location_id',
-      'sku',
-      'name',
-      'unit',
-      'created_at',
-      'updated_at',
-      'version',
-    ])
-    scoped(row, scope)
+    const row = object(value, [...PRODUCT_FIELDS])
+    scoped(row, scope, undefined, true)
     if (
       !label(row.sku, 80) ||
       !label(row.name, 200) ||
       !label(row.unit, 30) ||
+      !label(row.category, 60) ||
+      !(row.brand === null || label(row.brand, 120)) ||
+      !validEan(row.ean) ||
+      !STOCK_POLICIES.includes(row.stock_policy as StockPolicy) ||
+      !PRODUCT_STATUSES.includes(row.status as ProductStatus) ||
+      (row.status === 'archived') !== (row.archived_at !== null) ||
+      (row.archived_at !== null && !oldTime(row.archived_at)) ||
+      !validAttributes(row.attributes) ||
       !oldTime(row.created_at) ||
       !oldTime(row.updated_at) ||
       !Number.isSafeInteger(row.version) ||

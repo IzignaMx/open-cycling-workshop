@@ -15,9 +15,30 @@ const product = {
   sku: '<script>',
   name: 'Part',
   unit: 'pieza',
+  category: 'general',
+  brand: null,
+  ean: null,
+  stock_policy: 'stocked',
+  status: 'active',
+  archived_at: null,
+  attributes: null,
   version: 1,
   created_at: '2026-10-15T00:00:00Z',
   updated_at: '2026-10-15T00:00:00Z',
+}
+const shared = {
+  ...product,
+  product_id: 'shared',
+  location_id: null,
+  ean: '7501234567893',
+  stock_policy: 'service',
+  attributes: { valve: 'presta' },
+}
+const archived = {
+  ...product,
+  product_id: 'old',
+  status: 'archived',
+  archived_at: '2026-12-03T00:00:00Z',
 }
 const stock = {
   product_id: 'part',
@@ -46,6 +67,35 @@ const json = JSON.stringify
 const fails = (fn, code = 'invalid_response') => assert.throws(fn, (e) => e.code === code)
 test('closed legacy catalog and stock preserve literal labels and signed safe boundaries', () => {
   assert.deepEqual(parseCatalog(json([product]), scope), [product])
+  assert.deepEqual(parseCatalog(json([shared, archived]), scope), [shared, archived])
+  // A shared identity (null location) is admitted; every other identity field is closed.
+  assert.deepEqual(parseCatalog(json([{ ...product, location_id: null }]), scope), [
+    { ...product, location_id: null },
+  ])
+  for (const broken of [
+    { ...product, stock_policy: 'other' },
+    { ...product, status: 'unknown' },
+    { ...product, status: 'archived' },
+    { ...product, archived_at: '2026-12-03T00:00:00Z' },
+    { ...product, ean: '7501234567890' },
+    { ...product, ean: '75012345678' },
+    { ...product, ean: '750123456789a' },
+    { ...product, ean: '' },
+    { ...product, attributes: { size: 42 } },
+    { ...product, attributes: { '': 'x' } },
+    {
+      ...product,
+      attributes: Object.fromEntries(Array.from({ length: 33 }, (_, i) => [`k${i}`, 'v'])),
+    },
+    { ...product, attributes: [] },
+    { ...product, category: '' },
+    { ...product, brand: '' },
+    { ...product, location_id: 'other-location' },
+    { ...product, location_id: undefined },
+    { ...archived, archived_at: null },
+  ]) {
+    fails(() => parseCatalog(json([broken]), scope))
+  }
   assert.deepEqual(parseStock(json(stock), scope, 'part'), stock)
   for (const n of [Number.MAX_SAFE_INTEGER, -Number.MAX_SAFE_INTEGER, 0])
     assert.equal(
