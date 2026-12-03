@@ -1,6 +1,34 @@
 schema: 1
 
 current_checkpoint: inventory_shop_workshop_plan_20261127
+
+local_docker_qualification_20261202:
+  status: partial
+  evidence: docs/10-spec-development/2026-12-02-local-docker-qualification.md
+  main: 85d046d383c91f0365f716b5bb6cfd7b47fe73c4
+  tree: 7a85f233866989cd5661e40ceed65b630204f18e
+  host: owner_windows_laptop_docker_desktop_29_9_2_wsl2_x86_64
+  worker_image: sha256:2912d166f3ccc0ce2adfc107567f12ea3601db8a2ab4698152a566d38240eb40
+  pg_image: sha256:a02db8cac496f15b094798a38254f14d6e00741f709360e5e00bb6668ea31636
+  local_run_id: 2026120202_not_a_github_run
+  frontend_core: 1872_passed
+  full_python_shard_a: 4437_collected_4426_passed_11_expected_skips_zero_failed_error_unexpected_or_unrun
+  full_python_shard_b: 2448_collected_2401_passed_47_expected_skips_zero_failed_error_unexpected_or_unrun
+  full_python_total: 6827_passed_58_intentional_skips
+  shard_containment: canary_passed_closed_network_read_only_zero_pressure_worker_exit_0
+  shard_cleanup: primary_and_independent_verified_absent_both
+  native_windows_pytest: 5472_passed_74_skipped_271_failed_330_errors_posix_api_absence_not_a_pass
+  browser_e2e: 138_passed_9_failed_of_147_worker1_retry0_flaky0_skipped0
+  browser_e2e_failures: 8_branding_503_posix_blob_storage_1_legacy_upgrade_pythonpath_colon
+  compose_smoke: passed_10_of_10_checks_no_browser
+  failed_shard_attempts_preserved: serial_predecessor_identity_command_timeout_9p_latency_probe_timeout_under_concurrent_build
+  portability_followup: PR131
+  local_verification: local_verified_hosted_pending
+  hosted_candidate: pending
+  release: V0.1_partial
+  physical_T1_T8_R01_T035_and_G1_G6: open
+  deployment: not_performed
+
 inventory_shop_workshop_plan_20261127:
   status: partial
   evidence: docs/10-spec-development/2026-11-27-spare-parts-retail-inventory-plan.md
@@ -26,6 +54,7 @@ inventory_shop_workshop_plan_20261127:
   scope: planning_refinement_with_structural_acceptance_guards_no_runtime_API_migration_change
   planning_tests: 13_RED_then_13_GREEN
   repository_contracts: 241_passed_verifier_OK
+  local_docker_qualification_receipt: local_docker_qualification_20261202
   physical_stock: not_verified_synthetic_evidence_only
   hosted_candidate: pending
   release: V0.1_partial
