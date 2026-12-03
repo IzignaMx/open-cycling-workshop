@@ -44,8 +44,9 @@ local_docker_qualification_20261202:
   compose_smoke: passed_10_of_10_checks_no_browser
   failed_shard_attempts_preserved: serial_predecessor_identity_command_timeout_9p_latency_probe_timeout_under_concurrent_build
   portability_followup: PR131
-  local_verification: local_verified_hosted_pending
-  hosted_candidate: pending
+  exact_main_outcome: PR131_d3f1b1a_CI47044857787_success_PR132_31f0faf_CI47044878244_success_companions_success
+  local_verification: local_verified_hosted_main_passed
+  hosted_candidate: merged_main_CI_passed
   release: V0.1_partial
   physical_T1_T8_R01_T035_and_G1_G6: open
   deployment: not_performed
