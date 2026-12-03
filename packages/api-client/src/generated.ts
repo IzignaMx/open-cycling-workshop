@@ -339,23 +339,50 @@ export interface PatchUserRequest {
   role?: string | null
 }
 
+export interface ProductArchiveRequest {
+  version: number
+}
+
 export interface ProductCreateRequest {
-  location_id: string
+  attributes?: Record<string, string> | null
+  brand?: string | null
+  category?: string
+  ean?: string | null
+  location_id?: string | null
   name: string
   product_id?: string | null
   sku: string
+  stock_policy?: string
   unit?: string
 }
 
 export interface ProductResponse {
+  archived_at: string | null
+  attributes: Record<string, string> | null
+  brand: string | null
+  category: string
   created_at: string
-  location_id: string
+  ean: string | null
+  location_id: string | null
   name: string
   organization_id: string
   product_id: string
   sku: string
+  status: string
+  stock_policy: string
   unit: string
   updated_at: string
+  version: number
+}
+
+export interface ProductUpdateRequest {
+  attributes?: Record<string, string> | null
+  brand?: string | null
+  category?: string
+  ean?: string | null
+  name: string
+  stock_policy?: string
+  unit: string
   version: number
 }
 

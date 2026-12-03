@@ -284,3 +284,20 @@ ligada a la fuente exacta. Los dispositivos físicos, conteo del negocio,
 R01-T035/T1–T8, gates de release y despliegue mantienen su estado independiente.
 El trabajo pendiente permanece en sus tareas originales; ninguna funcionalidad
 se excluye por no estar implementada hoy.
+
+## Avance de implementación · 2026-12-03 (R03-T001, primera rebanada)
+
+La matriz anterior sigue siendo cobertura de planificación sobre su fuente
+auditada; no se reescribe. La primera rebanada de R03-T001 está implementada en
+backend con evidencia local pendiente de calificación hosted: identidad única de
+producto/SKU por organización (migración aditiva `0014`, solo hacia adelante;
+`location_id` nullable para identidades compartidas; categoría, marca, EAN-8/13,
+política stocked/nonstock/service, ciclo activo/archivado y atributos extensibles),
+`POST` extendido, `PATCH` con compare-and-swap y archivo versionado e idempotente.
+Los productos archivados no aceptan ediciones ni movimientos; una identidad
+compartida responde `product_location_required` para existencias hasta R03-T005.
+Véase el [ADR](../02-technical-architecture/2026-12-03-shared-product-identity.md)
+y el bloque `r03_t001_shared_product_identity_20261203` del estado de ejecución.
+La UI accesible de gestión de catálogo, las carreras en PostgreSQL 18, los shards
+Linux, los recorridos de navegador y la calificación hosted exacta siguen
+pendientes; ninguna release, gate físico ni despliegue cambia.

@@ -314,7 +314,7 @@ def test_valid_quote_only_0012_upgrade_replays_without_inventing_transition(
 
     migrate.upgrade(config, "head")
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0013"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0014"
         assert legacy_snapshot(connection, tables) == before
         versions = connection.scalars(
             text("SELECT order_effect_version FROM quote_operations ORDER BY ordinal")

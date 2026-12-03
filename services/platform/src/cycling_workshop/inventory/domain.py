@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -35,15 +36,28 @@ _SIGNED_KINDS = {
 
 @dataclass(frozen=True, slots=True)
 class Product:
+    """One organization-wide product/SKU identity (workshop part or retail merchandise).
+
+    ``location_id`` is None for a shared identity; legacy location-bound products
+    keep theirs. Holdings are ledger-derived per location, never stored here.
+    """
+
     product_id: str
     organization_id: str
-    location_id: str
+    location_id: str | None
     sku: str
     name: str
     unit: str
     created_at: datetime
     updated_at: datetime
     version: int
+    category: str = "general"
+    brand: str | None = None
+    ean: str | None = None
+    stock_policy: str = "stocked"
+    status: str = "active"
+    archived_at: datetime | None = None
+    attributes: Mapping[str, str] | None = None
 
     @classmethod
     def create(
@@ -51,32 +65,133 @@ class Product:
         *,
         product_id: str,
         organization_id: str,
-        location_id: str,
         sku: str,
         name: str,
         unit: str = "pieza",
+        location_id: str | None = None,
+        category: str = "general",
+        brand: str | None = None,
+        ean: str | None = None,
+        stock_policy: str = "stocked",
+        attributes: Mapping[str, str] | None = None,
         now: datetime | None = None,
     ) -> Product:
         timestamp = now or _now()
         return cls(
             product_id=_required(product_id, "product_id"),
             organization_id=_required(organization_id, "organization_id"),
-            location_id=_required(location_id, "location_id"),
+            location_id=_required(location_id, "location_id") if location_id is not None else None,
             sku=_required(sku, "sku").upper().replace(" ", "-"),
             name=_required(name, "name"),
             unit=_required(unit, "unit"),
             created_at=timestamp,
             updated_at=timestamp,
             version=1,
+            category=_required(category, "category"),
+            brand=_optional(brand),
+            ean=valid_ean(ean),
+            stock_policy=_stock_policy(stock_policy),
+            attributes=valid_attributes(attributes),
         )
 
-    def rename(self, name: str, *, now: datetime | None = None) -> Product:
+    def edit(
+        self,
+        *,
+        name: str,
+        unit: str,
+        category: str,
+        brand: str | None,
+        ean: str | None,
+        stock_policy: str,
+        attributes: Mapping[str, str] | None,
+        now: datetime | None = None,
+    ) -> Product:
+        if self.status != "active":
+            raise ArchivedProduct(self.product_id)
+        timestamp = now or _now()
         return replace(
             self,
             name=_required(name, "name"),
-            updated_at=now or _now(),
+            unit=_required(unit, "unit"),
+            category=_required(category, "category"),
+            brand=_optional(brand),
+            ean=valid_ean(ean),
+            stock_policy=_stock_policy(stock_policy),
+            attributes=valid_attributes(attributes),
+            updated_at=timestamp,
             version=self.version + 1,
         )
+
+    def archive(self, *, now: datetime | None = None) -> Product:
+        """One-way lifecycle: history and pending references are preserved."""
+        if self.status == "archived":
+            return self
+        timestamp = now or _now()
+        return replace(
+            self,
+            status="archived",
+            archived_at=timestamp,
+            updated_at=timestamp,
+            version=self.version + 1,
+        )
+
+
+class ArchivedProduct(ValueError):
+    """An archived identity accepts no new metadata or stock effects."""
+
+
+STOCK_POLICIES = ("stocked", "nonstock", "service")
+MAX_ATTRIBUTE_COUNT = 32
+MAX_ATTRIBUTE_KEY = 64
+MAX_ATTRIBUTE_VALUE = 200
+
+
+def _optional(value: str | None) -> str | None:
+    if value is None:
+        return None
+    text = " ".join(value.split())
+    return text or None
+
+
+def _stock_policy(value: str) -> str:
+    policy = _required(value, "stock_policy")
+    if policy not in STOCK_POLICIES:
+        raise ValueError("stock_policy must be stocked, nonstock or service")
+    return policy
+
+
+def valid_ean(value: str | None) -> str | None:
+    """EAN-8 or EAN-13 digits with a valid check digit; None means absent."""
+    if value is None:
+        return None
+    digits = value.strip()
+    if len(digits) not in (8, 13) or not digits.isascii() or not digits.isdigit():
+        raise ValueError("ean must be 8 or 13 digits")
+    lead, check = digits[:-1], int(digits[-1])
+    weights = (1, 3) if len(digits) == 13 else (3, 1)
+    total = sum(int(digit) * weights[index % 2] for index, digit in enumerate(lead))
+    if (10 - total % 10) % 10 != check:
+        raise ValueError("ean check digit is invalid")
+    return digits
+
+
+def valid_attributes(value: Mapping[str, str] | None) -> dict[str, str] | None:
+    """Extensible string metadata (variants, compatibility); no executable meaning."""
+    if value is None:
+        return None
+    if not isinstance(value, Mapping) or not value:
+        raise ValueError("attributes must be a non-empty string mapping")
+    if len(value) > MAX_ATTRIBUTE_COUNT:
+        raise ValueError("attributes exceed the admitted key count")
+    normalized: dict[str, str] = {}
+    for raw_key, raw_value in value.items():
+        if not isinstance(raw_key, str) or not isinstance(raw_value, str):
+            raise ValueError("attributes keys and values must be strings")
+        key, item = raw_key.strip(), raw_value.strip()
+        if not key or len(key) > MAX_ATTRIBUTE_KEY or not item or len(item) > MAX_ATTRIBUTE_VALUE:
+            raise ValueError("attributes contain a blank or oversized key or value")
+        normalized[key] = item
+    return normalized
 
 
 @dataclass(frozen=True, slots=True)

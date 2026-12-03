@@ -28,7 +28,8 @@ def validate_recovered_quotes(session: Session, organization_id: str) -> None:
     """Validate every retained lineage, not only a requested/current receipt.
 
     Pre-quote schemas have no quote history. Populated 0012 requires preserved
-    forward migration before this 0013 reader can validate it. An ownerless target
+    forward migration before this reader can validate it; 0014 only widened the
+    product identity and left every quote table unchanged. An ownerless target
     has no organization column: its ambiguity conservatively blocks recovery.
     """
     revision = session.scalar(text("SELECT version_num FROM alembic_version"))
@@ -55,7 +56,7 @@ def validate_recovered_quotes(session: Session, organization_id: str) -> None:
         ):
             raise QuoteIntegrityError("stored quote history is invalid")
         return
-    if revision not in ("0012", "0013"):
+    if revision not in ("0012", "0013", "0014"):
         raise ApiError(409, "cutover_schema_incompatible", "qualified cutover schema required")
     lineage = QuoteLineageRecord
     # Scalar existence probes cannot hydrate malformed or oversized JSON.
