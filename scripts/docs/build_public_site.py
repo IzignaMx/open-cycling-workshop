@@ -10,7 +10,7 @@ import re
 import shutil
 import struct
 from html.parser import HTMLParser
-from pathlib import Path
+from pathlib import Path, PurePath
 from urllib.parse import unquote, urlsplit
 
 CSP = "default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
@@ -181,11 +181,16 @@ class Document(HTMLParser):
         self.handle_starttag(tag, attrs)
 
 
+def relative_public_path(path: PurePath, root: PurePath) -> str:
+    """Allowlist keys are POSIX-relative on every host, matching screenshots.json."""
+    return path.relative_to(root).as_posix()
+
+
 def runtime_paths(repo: Path) -> set[str]:
     files = set(RUNTIME_FILES)
     for root in RUNTIME_ROOTS:
         files.update(
-            str(path.relative_to(repo))
+            relative_public_path(path, repo)
             for path in (repo / root).rglob("*")
             if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"
         )
@@ -274,7 +279,7 @@ def build(source: Path, destination: Path, *, require_current: bool = False) -> 
         if path.is_symlink():
             raise ValueError("Symlink inside public source")
         if path.is_file():
-            actual.add(str(path.relative_to(source)))
+            actual.add(relative_public_path(path, source))
     if actual != allowed:
         raise ValueError(f"Public allowlist mismatch: {actual ^ allowed}")
     html = (source / "index.html").read_text()

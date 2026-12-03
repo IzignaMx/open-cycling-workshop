@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { resolve, delimiter } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 
 const ROOT = resolve(import.meta.dirname, '../../..')
@@ -25,7 +25,7 @@ function fixture(
       {
         cwd: ROOT,
         encoding: 'utf8',
-        env: { ...process.env, PYTHONPATH: `${ROOT}:${ROOT}/services/platform/src` },
+        env: { ...process.env, PYTHONPATH: `${ROOT}${delimiter}${ROOT}/services/platform/src` },
         stdio: ['ignore', 'pipe', 'pipe'],
       },
     ),
