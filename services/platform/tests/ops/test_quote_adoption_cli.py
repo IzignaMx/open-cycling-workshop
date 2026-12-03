@@ -244,7 +244,7 @@ def test_adoption_requires_explicit_database_configuration(monkeypatch, capsys):
     }
 
 
-@pytest.mark.parametrize("revision", [None, "0011", "0012", "0014"])
+@pytest.mark.parametrize("revision", [None, "0011", "0012", "0013", "0015"])
 def test_adoption_refuses_missing_or_unsupported_schema(installation, capsys, revision):
     from sqlalchemy import text
 
