@@ -88,3 +88,27 @@ locally, the affected legacy-upgrade journey passed after that change.
 Logs and receipts are retained by the operator outside the repository; this
 document is the durable summary. `physical_T1_T8_R01_T035_and_G1_G6` remain
 open and `deployment: not_performed`.
+
+## Exact-main outcome · 2026-12-03
+
+Both follow-ups were squash-merged with their DCO trailers and every hosted
+check green on their branches: [PR #131](https://github.com/IzignaMx/open-cycling-workshop/pull/131)
+as `d3f1b1a88fad1748f083bb9545dde652c482d55a` and this receipt's
+[PR #132](https://github.com/IzignaMx/open-cycling-workshop/pull/132) as
+`31f0fafc5e0facadd80bd89c389a891205ed0c50`. Fresh-main CI passed for each
+push: `python-tests`, `verify`, Security, Local runtime, Quote containment
+microfixture and Public presentation preview — runs
+[47044857787](https://github.com/IzignaMx/open-cycling-workshop/actions/runs/47044857787),
+[47044851615](https://github.com/IzignaMx/open-cycling-workshop/actions/runs/47044851615),
+[47044851832](https://github.com/IzignaMx/open-cycling-workshop/actions/runs/47044851832),
+[47044851692](https://github.com/IzignaMx/open-cycling-workshop/actions/runs/47044851692),
+[47044851583](https://github.com/IzignaMx/open-cycling-workshop/actions/runs/47044851583)
+for `d3f1b1a` and
+[47044878244](https://github.com/IzignaMx/open-cycling-workshop/actions/runs/47044878244),
+[47044878235](https://github.com/IzignaMx/open-cycling-workshop/actions/runs/47044878235),
+[47044878469](https://github.com/IzignaMx/open-cycling-workshop/actions/runs/47044878469),
+[47044878107](https://github.com/IzignaMx/open-cycling-workshop/actions/runs/47044878107)
+for `31f0faf`. The hosted Linux runs of `d3f1b1a` executed the legacy-upgrade
+journey with the host delimiter and the public-site builder with POSIX keys;
+those hosted results, not the Windows counts above, qualify that source. No
+release, physical or deployment gate changes.
