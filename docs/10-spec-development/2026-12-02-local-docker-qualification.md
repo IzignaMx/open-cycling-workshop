@@ -96,8 +96,9 @@ check green on their branches: [PR #131](https://github.com/IzignaMx/open-cyclin
 as `d3f1b1a88fad1748f083bb9545dde652c482d55a` and this receipt's
 [PR #132](https://github.com/IzignaMx/open-cycling-workshop/pull/132) as
 `31f0fafc5e0facadd80bd89c389a891205ed0c50`. Fresh-main CI passed for each
-push: `python-tests`, `verify`, Security, Local runtime, Quote containment
-microfixture and Public presentation preview — runs
+push: `python-tests`, `verify`, Security, Local runtime and Quote containment
+microfixture. Public presentation preview passed for `d3f1b1a`; it did not run
+for `31f0faf`. Runs
 [47044857787](https://github.com/IzignaMx/open-cycling-workshop/actions/runs/47044857787),
 [47044851615](https://github.com/IzignaMx/open-cycling-workshop/actions/runs/47044851615),
 [47044851832](https://github.com/IzignaMx/open-cycling-workshop/actions/runs/47044851832),

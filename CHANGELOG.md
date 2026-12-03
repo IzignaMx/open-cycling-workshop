@@ -29,8 +29,9 @@
   as host limits, not product defects. No release, physical, hosted or
   deployment gate changes.
 - Exact-main outcome (2026-12-03): the portability fix merged as `d3f1b1a` and
-  this receipt as `31f0faf`; fresh-main CI, Security, Local runtime,
-  microfixture and presentation preview passed for both pushes.
+  this receipt as `31f0faf`; fresh-main CI, Security, Local runtime and
+  microfixture passed for both pushes; presentation preview passed for `d3f1b1a`
+  and did not run for `31f0faf`.
 
 ## 2026-11-27 · Spare-parts and retail inventory scope
 
