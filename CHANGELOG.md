@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-02 · Local Docker qualification of main `85d046d`
+
+- Record the first local run of the virtualization-dependent checks on the
+  owner's Docker Desktop for main `85d046d`: full-Python shards 6827 passed /
+  58 intentional skips with clean containment and cleanup, browser E2E 138/147
+  against a seeded PostgreSQL 18.4 and the pinned legacy client, and the Compose
+  smoke 10/10. See the [receipt](docs/10-spec-development/2026-12-02-local-docker-qualification.md).
+- Classify the native-Windows pytest failures (POSIX API absence) and the nine
+  browser failures (eight POSIX blob storage, one POSIX `PYTHONPATH` separator)
+  as host limits, not product defects. No release, physical, hosted or
+  deployment gate changes.
+
 ## 2026-11-27 · Spare-parts and retail inventory scope
 
 - Audit existing catalog, movement API and connected stock/history UI. Record
