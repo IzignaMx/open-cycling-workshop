@@ -32,6 +32,16 @@ test('fixture evidence hashes actual old service worker and every built asset', 
   assert.throws(() => manifestForAssets(new Map([['../sw.js', Buffer.from('bad')]])))
 })
 
+test('legacy upgrade journey joins PYTHONPATH with the host delimiter, not a POSIX colon', () => {
+  // Windows separates PYTHONPATH entries with ';'; a hardcoded ':' turns both
+  // entries into one nonexistent path and every fixture call fails with
+  // "No module named 'scripts'".
+  const source = readFileSync(resolve(root, 'apps/web/e2e/legacy-client-upgrade.spec.ts'), 'utf8')
+  assert.match(source, /import \{[^}]*\bdelimiter\b[^}]*\} from 'node:path'/)
+  assert.doesNotMatch(source, /PYTHONPATH: `\$\{ROOT\}:/)
+  assert.match(source, /PYTHONPATH: `\$\{ROOT\}\$\{delimiter\}\$\{ROOT\}\/services\/platform\/src`/)
+})
+
 test('reused dependency lock matches exactly except the explicitly excluded test-only package', async () => {
   const { validateInstalledLock, legacyBuildEnvironment } =
     await import('../../../../scripts/e2e/build_legacy_client.mjs')

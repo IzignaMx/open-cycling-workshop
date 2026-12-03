@@ -4,7 +4,7 @@ import hashlib
 import importlib.util
 import json
 import shutil
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import pytest
 
@@ -25,6 +25,26 @@ def test_real_site_build(tmp_path):
     mod.build(ROOT / "docs/site", tmp_path / "output")
     assert (tmp_path / "output/index.html").is_file()
     assert not (tmp_path / "output/.git").exists()
+
+
+def test_public_allowlist_keys_are_posix_relative_on_every_host():
+    # screenshots.json spells allowlist keys with forward slashes; the host
+    # filesystem walk must produce the same spelling, or a Windows checkout
+    # reports every asset as a mismatch.
+    mod = builder()
+    assert (
+        mod.relative_public_path(
+            PureWindowsPath("C:/repo/docs/site/assets/screenshots/x.png"),
+            PureWindowsPath("C:/repo/docs/site"),
+        )
+        == "assets/screenshots/x.png"
+    )
+    assert (
+        mod.relative_public_path(
+            PurePosixPath("/repo/docs/site/index.html"), PurePosixPath("/repo/docs/site")
+        )
+        == "index.html"
+    )
 
 
 @pytest.fixture
