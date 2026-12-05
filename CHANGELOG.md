@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-04 · Shared product creation fresh-authority correction
+
+- Close a fresh-authority gap in `POST /api/v1/inventory/products`: a request
+  without `location_id` (organization-wide shared identity) skipped the
+  post-`lock_writer` capability recheck that location-bound creation and every
+  movement already perform, so a writer whose `inventory.write` grant was
+  contracted during the organization lock wait could still commit a shared
+  identity. The route now re-authorizes the freshly refreshed principal before
+  any effect. Real PostgreSQL RED→GREEN: the grant-contraction case returned 201
+  and now returns 403 with zero effects; the functional literal-grant matrix
+  gains the `inventory.write`→`inventory.read` contraction row for every
+  command. The location-scope policy of shared identities is unchanged.
+  See the [ADR correction note](docs/02-technical-architecture/2026-12-03-shared-product-identity.md).
+
 ## 2026-12-03 · Shared product identity (R03-T001, backend slice)
 
 - Add one organization-wide product/SKU identity for spare parts and retail
