@@ -82,10 +82,11 @@ def test_inventory_revalidates_stale_principal_before_effects(
         assert session.get(ProductRecord, _id(4001)) is None
 
 
-@pytest.mark.parametrize("command", ["product", "movement"])
+@pytest.mark.parametrize("command", ["product", "shared_product", "movement"])
 @pytest.mark.parametrize(
     ("incoming", "current", "expected"),
     [
+        ({"inventory.write"}, {"inventory.read"}, 403),
         ({"inventory.write"}, {"*"}, 403),
         ({"*"}, {"inventory.write"}, 403),
         ({"inventory.write"}, {"*", "inventory.write"}, 201),
@@ -109,9 +110,11 @@ def test_inventory_refresh_preserves_literal_grants(
         session.commit()
     path, payload = (
         (PRODUCTS, _product_payload(product_id=_id(4001)))
-        if command == "product"
+        if command in {"product", "shared_product"}
         else (MOVEMENTS, _movement_payload(4001))
     )
+    if command == "shared_product":
+        payload.pop("location_id")
     response = client.post(path, json=payload)
     assert response.status_code == expected
     if expected == 403:
