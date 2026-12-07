@@ -15,6 +15,10 @@
       flows without a second stock issue for parts already consumed in workshop.
 - [ ] Reconcile a real site's authorized opening stock/physical count and evidence
       actual device, operator and installation acceptance at the respective gates.
+- [ ] Complete the site recovery drill, including deployed application, blobs,
+      browser journals, secrets and operator evidence. A separate
+      [synthetic in-process application smoke](docs/07-operations/2026-12-07-synthetic-restore-application-smoke.md)
+      does not close the real recovery gate.
 
 This is verified planning coverage, not completed inventory functionality or
 release/deployment approval.
