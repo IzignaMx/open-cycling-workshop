@@ -66,3 +66,20 @@ updated; OpenAPI and the generated TypeScript client regenerated; ruff, mypy
 (non-platform) and web typecheck/core 1873/1873 pass. PostgreSQL races, the
 Linux full-Python shards, the browser journeys and the exact-source hosted
 qualification remain pending for this candidate.
+
+### Fresh-authority correction (2026-12-04)
+
+An independent review and a real PostgreSQL regression found that shared-product
+creation (request without `location_id`) skipped the post-barrier capability
+recheck that location-bound creation and every movement already perform: a
+writer whose `inventory.write` grant was contracted during the organization
+lock wait could still commit an organization-wide identity. The create route now
+re-authorizes the freshly refreshed principal — the same `lock_writer` literal
+intersection, before any effect or location read — closing the gap without
+changing the location-scope policy of shared identities (a location-scoped
+writer with the grant may still create, edit and archive shared identities; that
+organizational policy is a separate, explicit decision to be recorded if it
+changes). Observed RED→GREEN: the shared-product grant-contraction case
+previously returned 201 on real PostgreSQL and now returns 403 with zero
+effects, and the functional literal-grant matrix gains the
+`inventory.write`→`inventory.read` contraction row for every command.

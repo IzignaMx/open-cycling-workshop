@@ -60,6 +60,10 @@ def create_product(
     admission: Annotated[WriteAdmission, Depends(write_admission)],
 ) -> ProductResponse:
     principal = lock_writer(session, principal, admission)
+    # Shared creation (no location) still requires the freshly persisted write
+    # grant after the barrier; a contracted actor must not gain organization-wide
+    # identity effects just because no location is being authorized.
+    authorize_location(principal, "inventory.write", principal.location_id)
     if payload.location_id is not None:
         authorize_location(principal, "inventory.write", payload.location_id)
         _require_location(session, principal, payload.location_id)

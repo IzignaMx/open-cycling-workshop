@@ -599,6 +599,54 @@ def test_inventory_rechecks_authority_after_observed_admin_wait(
     )
 
 
+@pytest.mark.parametrize("revoke", [True, False])
+def test_shared_product_rechecks_grants_after_observed_admin_wait(
+    inventory_postgres: InventoryPostgres, revoke: bool
+) -> None:
+    db = inventory_postgres
+    candidate_id = new_id()
+
+    def request() -> Response:
+        with TestClient(db.app) as client:
+            return client.post(
+                "/api/v1/inventory/products",
+                headers=db.headers,
+                json={
+                    "product_id": candidate_id,
+                    "sku": f"SHARED-WAIT-{candidate_id}",
+                    "name": "Synthetic shared product",
+                },
+            )
+
+    with db.factory() as admin, ThreadPoolExecutor(max_workers=1) as executor:
+        admin.scalar(
+            select(OrganizationRecord)
+            .where(OrganizationRecord.id == db.organization_id)
+            .with_for_update()
+        )
+        actor = admin.scalar(
+            select(UserRecord).where(UserRecord.id == db.user_id).with_for_update()
+        )
+        assert actor is not None
+        blocker_pid = admin.scalar(text("SELECT pg_backend_pid()"))
+        future = executor.submit(request)
+        try:
+            db.wait_for_blocked_writer(future, blocker_pid)
+            actor.capabilities = ["inventory.read"]
+            if revoke:
+                admin.commit()
+            else:
+                admin.flush()
+                admin.rollback()
+        finally:
+            admin.rollback()
+        response = future.result(timeout=20)
+
+    assert response.status_code == (403 if revoke else 201), response.text
+    with db.factory() as session:
+        assert (session.get(ProductRecord, candidate_id) is not None) is not revoke
+
+
 def test_inventory_writer_commits_before_later_revocation(
     inventory_postgres: InventoryPostgres,
 ) -> None:
