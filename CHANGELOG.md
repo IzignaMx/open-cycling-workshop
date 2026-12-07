@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-07 · Synthetic PostgreSQL restore application smoke
+
+- Add a synthetic PostgreSQL backup/restore exercise followed by in-process API
+  recovery smoke and positive controls for session rotation, baseline replay,
+  authenticated inventory reads and tenant isolation. The
+  [local receipt](docs/07-operations/2026-12-07-synthetic-restore-application-smoke.md)
+  records eight passing cases and the tested source and dependency limits. This
+  does not qualify deployed recovery, a release or physical workshop acceptance.
+
 ## 2026-12-04 · Shared product creation fresh-authority correction
 
 - Close a fresh-authority gap in `POST /api/v1/inventory/products`: a request

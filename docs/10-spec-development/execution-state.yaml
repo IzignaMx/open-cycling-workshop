@@ -2,6 +2,18 @@ schema: 1
 
 current_checkpoint: inventory_shop_workshop_plan_20261127
 
+synthetic_restore_application_smoke_20261207:
+  status: partial
+  evidence: docs/07-operations/2026-12-07-synthetic-restore-application-smoke.md
+  base: 223d03f779cd3906f6bfb6b947250c10a171b4a6
+  local_result: eight_passed_postgresql_including_application_smoke
+  local_verification: local_verified_hosted_pending
+  hosted_candidate: pending
+  real_site_recovery_gate: open
+  browser_journals_blobs_secrets_hardware_operator: not_verified
+  release: V0.1_partial
+  deployment: not_performed
+
 r03_t001_shared_product_identity_20261203:
   status: implemented_pending_evidence
   task: R03-T001
