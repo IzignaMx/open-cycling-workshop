@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-07 · Proposed catalog-command recovery boundary
+
+- Document a proposed receipt and sealing boundary for uncertain catalog writes,
+  including dataset-incarnation fencing, serialization and unresolved quota,
+  shared-scope and legacy-writer questions. The proposal is not accepted or
+  implemented; the editor and workshop/pilot gates remain unqualified.
+
 ## 2026-12-07 · Synthetic PostgreSQL restore application smoke
 
 - Add a synthetic PostgreSQL backup/restore exercise followed by in-process API

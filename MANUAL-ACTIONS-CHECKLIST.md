@@ -11,6 +11,9 @@
 - [ ] Qualify the exact planning candidate and predecessor separately in hosted CI.
 - [ ] Implement and qualify V0.3 catalog, stock by location, purchasing, counts,
       workshop consumption and applicable connected/offline contracts in canonical order.
+      The [catalog command recovery proposal](docs/02-technical-architecture/2026-12-07-proposed-catalog-command-receipts.md)
+      is not accepted or implemented; retain the editor exposure gate until server
+      and durable client recovery are independently qualified.
 - [ ] Implement and qualify V0.4 independent retail and combined sale/payment/return
       flows without a second stock issue for parts already consumed in workshop.
 - [ ] Reconcile a real site's authorized opening stock/physical count and evidence
