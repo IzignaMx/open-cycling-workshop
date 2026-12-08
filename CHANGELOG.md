@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-07 · Synthetic PWA icon and shell preflight
+
+- Add local 192- and 512-pixel application icons to the production PWA manifest,
+  with built-manifest and isolated synthetic Chromium checks for shell, manifest
+  and icon precaching, and a bounded sensitive-response control. The
+  [preflight receipt](docs/11-device-qualification/2026-12-07-pwa-icon-synthetic-preflight.md)
+  keeps Windows installation, downloadable packaging, Debian device acceptance,
+  authenticated offline behavior and release gates open.
+
 ## 2026-12-07 · Customer lookup test notification race
 
 - Stabilize one synthetic customer-lookup test by waiting for both the initial

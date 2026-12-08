@@ -2,6 +2,20 @@ schema: 1
 
 current_checkpoint: inventory_shop_workshop_plan_20261127
 
+pwa_icon_synthetic_preflight_20261207:
+  status: partial
+  evidence: docs/11-device-qualification/2026-12-07-pwa-icon-synthetic-preflight.md
+  base: f64051a9dbc1b536d408f3b93d5c2904574108f1
+  local: manifest_and_fixture_node_passed_browser_3_passed_core_1876_passed
+  local_scope: synthetic_shell_manifest_icons_and_bounded_api_privacy
+  local_verification: stacked_local_verified_hosted_pending
+  hosted_candidate: pending
+  windows_installation_and_download: not_verified
+  debian_13_destination_installation: not_verified
+  authenticated_offline_recovery_operator_and_devices: not_verified
+  release: V0.1_partial
+  deployment: not_performed
+
 synthetic_restore_application_smoke_20261207:
   status: partial
   evidence: docs/07-operations/2026-12-07-synthetic-restore-application-smoke.md
