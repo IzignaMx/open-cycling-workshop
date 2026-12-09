@@ -345,6 +345,8 @@ jobs:
         run: pnpm --filter @ocwp/web exec tsc -p tsconfig.e2e-branding.json
       - name: Build PWA
         run: pnpm --filter @ocwp/web build
+      - name: Verify built PWA manifest and precache
+        run: node --test apps/web/tests/pwa/build-manifest.test.mjs
       - name: Reproduce pinned old App and service worker
         run: node scripts/e2e/build_legacy_client.mjs artifacts/legacy-client --verify-reproducible
       - name: Reproduce historical and current capture App and service workers
@@ -355,6 +357,8 @@ jobs:
         run: node --test apps/web/tools/kernel-browser/check-production-isolation.mjs
       - name: Install Playwright Chromium
         run: pnpm --filter @ocwp/web exec playwright install --with-deps chromium
+      - name: Test PWA icon and shell precache in an isolated browser
+        run: pnpm --filter @ocwp/web test:pwa-browser
       - name: Run isolated offline kernel browser tests
         run: pnpm --filter @ocwp/web test:kernel-browser
       - name: Run isolated native capture boundary tests

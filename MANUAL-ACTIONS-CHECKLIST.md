@@ -1,5 +1,23 @@
 # Open Cycling Workshop Platform · Manual Actions & Blockers Checklist
 
+## 2026-12-07 · PWA icons synthetic preflight
+
+- [x] Add locally served PWA manifest icons and exercise built precache, synthetic
+      Chromium offline shell and the bounded API privacy control. See the
+      [preflight receipt](docs/11-device-qualification/2026-12-07-pwa-icon-synthetic-preflight.md).
+- [x] Run the stacked candidate locally after the test-only checkpoint race fix
+      in PR #138: 1,876 core tests passed. The earlier candidate's one failure
+      remains documented; the test-only predecessor still needs hosted checks.
+- [ ] Qualify the exact candidate with hosted checks and review; the base's CI
+      does not qualify this candidate.
+- [ ] Test real Windows installation and launch, decide client versus standalone
+      distribution, and qualify its Windows 10/11 downloadable packaging.
+- [ ] Qualify Debian 13 x86-64 destination, trusted LAN, authenticated offline
+      behavior, recovery, physical devices and workshop operation separately.
+
+This is partial synthetic evidence, not an installability, product, recovery,
+release or pilot acceptance.
+
 ## 2026-11-27 · Spare-parts and retail inventory scope
 
 - [x] Audit source and existing hosted receipts: connected inventory is partial;
