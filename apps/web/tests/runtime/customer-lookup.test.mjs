@@ -629,10 +629,139 @@ test('selected null receipt notifies activity once but query typing and thrown r
   assert.equal(notifications, 1)
 })
 
+async function waitForInitialOrder(f, poll = until) {
+  await poll(
+    () =>
+      state(f).selection.status === 'available' &&
+      f.runtime.getSnapshot().capture.order.recoveryMessage ===
+        'Borrador guardado para recuperar al recargar esta sesión.',
+    'initial pin and actual draft checkpoint settled',
+  )
+}
+
+test('a pending draft checkpoint can impersonate search activity', async (t) => {
+  const f = await ready(t)
+  let release,
+    entered = false,
+    notifications = 0
+  const gate = new Promise((resolve) => {
+    release = resolve
+  })
+  t.after(() => release())
+  const checkpoint = f.runtime.kernel.checkpointCapture.bind(f.runtime.kernel)
+  t.mock.method(f.runtime.kernel, 'checkpointCapture', async (...args) => {
+    if (args[1].kind === 'save' && args[1].channel === 'order') {
+      entered = true
+      await gate
+    }
+    return checkpoint(...args)
+  })
+  f.runtime.editCaptureOrder(token(f), 'customerId', 'historical-A')
+  await until(
+    () => entered && state(f).selection.status === 'available',
+    'checkpoint held, pin settled',
+  )
+  t.mock.method(f.runtime.branding, 'refreshOfflineAfterLocalActivity', () => {
+    notifications++
+  })
+  release()
+  await until(() => notifications === 1, 'checkpoint notification without search')
+  assert.equal(state(f).query, '')
+  t.mock.method(f.runtime.repositories, 'selectedCustomer', async () => {
+    throw new Error('synthetic pin failure')
+  })
+  f.runtime.editCustomerQuery(token(f), 'Private')
+  await f.runtime.searchCustomers(token(f), 'restart')
+  assert.equal(notifications, 2, 'checkpoint plus the one search notification')
+  assert.equal(state(f).selection.status, 'failed')
+})
+
+for (const first of ['selection', 'checkpoint'])
+  test(`initial order barrier waits for selection and checkpoint: ${first} first`, async (t) => {
+    const f = await ready(t)
+    let releaseCheckpoint,
+      releaseSelection,
+      checkpointEntered = false,
+      selectionEntered = false
+    const checkpointGate = new Promise((resolve) => {
+      releaseCheckpoint = resolve
+    })
+    const selectionGate = new Promise((resolve) => {
+      releaseSelection = resolve
+    })
+    t.after(() => {
+      releaseCheckpoint()
+      releaseSelection()
+    })
+    const checkpoint = f.runtime.kernel.checkpointCapture.bind(f.runtime.kernel)
+    const selected = f.runtime.repositories.selectedCustomer.bind(f.runtime.repositories)
+    t.mock.method(f.runtime.kernel, 'checkpointCapture', async (...args) => {
+      if (args[1].kind === 'save' && args[1].channel === 'order') {
+        checkpointEntered = true
+        await checkpointGate
+      }
+      return checkpoint(...args)
+    })
+    t.mock.method(f.runtime.repositories, 'selectedCustomer', async (...args) => {
+      selectionEntered = true
+      await selectionGate
+      return selected(...args)
+    })
+    f.runtime.editCaptureOrder(token(f), 'customerId', 'historical-A')
+    await until(() => checkpointEntered && selectionEntered, 'both independent operations held')
+    let counting = false,
+      inspected
+    const inspectedFirst = new Promise((resolve) => {
+      inspected = resolve
+    })
+    const barrier = waitForInitialOrder(f, (predicate, description) =>
+      until(() => {
+        const result = predicate()
+        const firstDone =
+          first === 'selection'
+            ? state(f).selection.status === 'available'
+            : f.runtime.getSnapshot().capture.order.recoveryMessage ===
+              'Borrador guardado para recuperar al recargar esta sesión.'
+        if (firstDone) inspected()
+        return result
+      }, description),
+    ).then(() => {
+      counting = true
+    })
+    // Observe rejection immediately, even if the first-operation wait fails.
+    const barrierSettled = barrier.then(
+      () => ({ status: 'fulfilled' }),
+      (error) => ({ status: 'rejected', error }),
+    )
+    if (first === 'selection') {
+      releaseSelection()
+      await until(() => state(f).selection.status === 'available', 'selection settled first')
+    } else {
+      releaseCheckpoint()
+      await until(
+        () =>
+          f.runtime.getSnapshot().capture.order.recoveryMessage ===
+          'Borrador guardado para recuperar al recargar esta sesión.',
+        'checkpoint settled first',
+      )
+    }
+    const firstResult = await Promise.race([inspectedFirst, barrierSettled])
+    if (firstResult?.status === 'rejected') throw firstResult.error
+    if (firstResult?.status === 'fulfilled') {
+      throw new Error('barrier completed before first operation was inspected')
+    }
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(counting, false, 'counter must not start while either operation is pending')
+    releaseSelection()
+    releaseCheckpoint()
+    await barrier
+    assert.equal(counting, true)
+  })
+
 test('resolved page then failed selected refresh still signals one activity event', async (t) => {
   const f = await ready(t)
   f.runtime.editCaptureOrder(token(f), 'customerId', 'historical-A')
-  await until(() => state(f).selection.status === 'available', 'initial pin')
+  await waitForInitialOrder(f)
   let notifications = 0
   t.mock.method(f.runtime.branding, 'refreshOfflineAfterLocalActivity', () => {
     notifications++

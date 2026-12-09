@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-07 · Customer lookup test notification race
+
+- Stabilize one synthetic customer-lookup test by waiting for both the initial
+  selection and draft-checkpoint completion before counting notifications. Add
+  controlled ordering tests without changing production runtime behavior. See
+  the [investigation](docs/10-spec-development/2026-12-07-customer-lookup-test-race.md).
+
 ## 2026-12-07 · Synthetic PostgreSQL restore application smoke
 
 - Add a synthetic PostgreSQL backup/restore exercise followed by in-process API
