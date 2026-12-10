@@ -2,6 +2,15 @@ schema: 1
 
 current_checkpoint: inventory_shop_workshop_plan_20261127
 
+catalog_command_recovery_proposal_20261207:
+  status: proposed_not_accepted
+  evidence: docs/02-technical-architecture/2026-12-07-proposed-catalog-command-receipts.md
+  implementation: not_started
+  shared_scope_policy: unresolved
+  sealing_capacity_and_proof_format: unresolved
+  catalog_editor: not_qualified_for_exposure
+  hosted_candidate: pending
+
 pwa_icon_synthetic_preflight_20261207:
   status: partial
   evidence: docs/11-device-qualification/2026-12-07-pwa-icon-synthetic-preflight.md
