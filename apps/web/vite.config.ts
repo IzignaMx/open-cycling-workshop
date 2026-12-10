@@ -26,6 +26,10 @@ export default defineConfig({
         background_color: '#f7f8f8',
         theme_color: '#145c55',
         start_url: '/',
+        icons: [
+          { src: '/pwa-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/pwa-512.png', sizes: '512x512', type: 'image/png' },
+        ],
       },
       workbox: {
         navigateFallback: '/index.html',

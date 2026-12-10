@@ -11,6 +11,8 @@
     "test": "node tools/run-core-tests.mjs",
     "test:e2e": "playwright test",
     "test:core": "node tools/run-core-tests.mjs",
+    "test:pwa-build": "npm run build && node --test tests/pwa/build-manifest.test.mjs",
+    "test:pwa-browser": "npm run build && node --test tests/pwa/fixture-server.test.mjs && playwright test --config playwright.pwa-preflight.config.ts",
     "test:kernel-browser": "vite build --config tools/kernel-browser/vite.config.ts && playwright test --config playwright.kernel.config.ts",
     "test:capture-app": "tsc -p tsconfig.capture-app.json && playwright test --config playwright.capture-app.config.ts",
     "test:capture-origin": "tsc -p tsconfig.capture-origin.json && playwright test --config playwright.capture-origin.config.ts",

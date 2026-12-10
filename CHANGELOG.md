@@ -7,6 +7,22 @@
   shared-scope and legacy-writer questions. The proposal is not accepted or
   implemented; the editor and workshop/pilot gates remain unqualified.
 
+## 2026-12-07 · Synthetic PWA icon and shell preflight
+
+- Add local 192- and 512-pixel application icons to the production PWA manifest,
+  with built-manifest and isolated synthetic Chromium checks for shell, manifest
+  and icon precaching, and a bounded sensitive-response control. The
+  [preflight receipt](docs/11-device-qualification/2026-12-07-pwa-icon-synthetic-preflight.md)
+  keeps Windows installation, downloadable packaging, Debian device acceptance,
+  authenticated offline behavior and release gates open.
+
+## 2026-12-07 · Customer lookup test notification race
+
+- Stabilize one synthetic customer-lookup test by waiting for both the initial
+  selection and draft-checkpoint completion before counting notifications. Add
+  controlled ordering tests without changing production runtime behavior. See
+  the [investigation](docs/10-spec-development/2026-12-07-customer-lookup-test-race.md).
+
 ## 2026-12-07 · Synthetic PostgreSQL restore application smoke
 
 - Add a synthetic PostgreSQL backup/restore exercise followed by in-process API
