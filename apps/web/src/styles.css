@@ -3,6 +3,29 @@
 /* Shared workspace components are outside Vite's app working-directory scan. */
 @source '../../../packages/ui/src';
 
+/*
+ * Pre-authentication login surface. It deliberately reuses the default
+ * presentation tokens (Banco de trabajo, the documented default theme) rather
+ * than defining its own colors: the unauthenticated screen must stay congruent
+ * with the theme the user will see after signing in. Personalization is not
+ * available here by design (no stored preferences before login).
+ */
+.login-shell {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  align-content: start;
+  padding: 40px 20px;
+  background: var(--ocwp-color-canvas);
+  color: var(--ocwp-color-ink);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.login-shell > .workshop-panel {
+  width: min(480px, 100%);
+  box-shadow: 0 8px 30px oklch(0.24 0.02 185 / 0.08);
+}
+
 html {
   color: var(--ocwp-color-ink);
   background: var(--ocwp-color-canvas);
