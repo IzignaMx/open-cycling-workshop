@@ -92,18 +92,46 @@ export async function appearance(page: Page, label: string) {
       ancestors.push(node)
       supported(getComputedStyle(node))
     }
-    const surfaces = points.map(([x, y]) => {
+    const surfaces = points.map(([x, y], side) => {
       const hit = document.elementFromPoint(x!, y!)
       if (!hit || (hit !== element && !ancestors.includes(hit)))
         throw new Error(`Outside boundary obscured or offscreen: ${hit?.tagName}`)
       let alpha = 0
       const rgb = [0, 0, 0]
       const layers: string[] = []
+      const considered: {
+        tagName: string
+        bounds: { left: number; top: number; right: number; bottom: number }
+        containsPoint: boolean
+        backgroundColor: string
+        backgroundAlpha: number | null
+        compositeAlpha: number
+      }[] = []
       for (const node of ancestors) {
         const bounds = node.getBoundingClientRect()
         const ancestor = getComputedStyle(node)
         supported(ancestor)
-        if (x! <= bounds.left || x! >= bounds.right || y! <= bounds.top || y! >= bounds.bottom) {
+        const containsPoint = !(
+          x! <= bounds.left ||
+          x! >= bounds.right ||
+          y! <= bounds.top ||
+          y! >= bounds.bottom
+        )
+        const entry = {
+          tagName: node.tagName,
+          bounds: {
+            left: bounds.left,
+            top: bounds.top,
+            right: bounds.right,
+            bottom: bounds.bottom,
+          },
+          containsPoint,
+          backgroundColor: ancestor.backgroundColor,
+          backgroundAlpha: null as number | null,
+          compositeAlpha: alpha,
+        }
+        considered.push(entry)
+        if (!containsPoint) {
           if (ancestor.overflowX !== 'visible' || ancestor.overflowY !== 'visible')
             throw new Error('Unsupported clipping')
           continue
@@ -125,9 +153,21 @@ export async function appearance(page: Page, label: string) {
         layers.push(`${node.tagName}: ${ancestor.backgroundColor}`)
         for (let i = 0; i < 3; i++) rgb[i] = rgb[i]! + (1 - alpha) * bg[3] * bg[i]!
         alpha += (1 - alpha) * bg[3]
+        entry.backgroundAlpha = bg[3]
+        entry.compositeAlpha = alpha
         if (alpha >= 1 - 1e-10) break
       }
-      if (alpha < 1 - 1e-10) throw new Error('No opaque surrounding surface')
+      if (alpha < 1 - 1e-10)
+        throw new Error(
+          `No opaque surrounding surface: ${JSON.stringify({
+            side: ['Top', 'Right', 'Bottom', 'Left'][side],
+            point: { x, y },
+            inputBounds: bounds,
+            hitTest: { tagName: hit.tagName, accepted: true },
+            alpha,
+            ancestors: considered,
+          })}`,
+        )
       return { rgb: rgb as [number, number, number], layers }
     })
     const sides = (['Top', 'Right', 'Bottom', 'Left'] as const).map((side) => {

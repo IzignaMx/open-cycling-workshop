@@ -76,6 +76,54 @@ test('translucent ancestor backgrounds are composited over opaque ancestors', as
   console.log(`composited negative: ${JSON.stringify(result.surfaces[0])}`)
 })
 
+test('missing opaque surface reports the sampled geometry and ancestor layers', async ({
+  page,
+}) => {
+  await page.setContent(`
+    <style>
+      html, body { margin: 0; width: 100%; height: 100%; background: transparent }
+      div { position: absolute; left: 40px; top: 40px; width: 240px; height: 120px;
+        background: rgba(20, 40, 60, 0.5) }
+      input { position: absolute; left: 20px; top: 20px; width: 120px; height: 40px;
+        box-sizing: border-box; border: 1px solid black; border-radius: 0; background: white;
+        pointer-events: none }
+    </style>
+    <div><input aria-label="Synthetic input"></div>
+  `)
+  let message = ''
+  try {
+    await appearance(page, 'Synthetic input')
+  } catch (error) {
+    expect(error).toBeInstanceOf(Error)
+    message = (error as Error).message
+  }
+  const marker = 'No opaque surrounding surface: '
+  expect(message).toContain(marker)
+  const details = JSON.parse(message.split(marker)[1]!.split('\n')[0]!)
+  expect(details.side).toBe('Top')
+  expect(details.point).toEqual({ x: 120.5, y: 59.5 })
+  expect(details.inputBounds).toMatchObject({ left: 60, top: 60, right: 180, bottom: 100 })
+  expect(details.hitTest).toEqual({ tagName: 'DIV', accepted: true })
+  expect(details.alpha).toBe(0.5)
+  expect(details.ancestors.map((ancestor: { tagName: string }) => ancestor.tagName)).toEqual([
+    'DIV',
+    'BODY',
+    'HTML',
+  ])
+  expect(details.ancestors[0]).toMatchObject({
+    bounds: { left: 40, top: 40, right: 280, bottom: 160 },
+    containsPoint: true,
+    backgroundColor: 'rgba(20, 40, 60, 0.5)',
+    backgroundAlpha: 0.5,
+    compositeAlpha: 0.5,
+  })
+  for (const ancestor of details.ancestors.slice(1)) {
+    expect(ancestor.containsPoint).toBe(true)
+    expect(ancestor.backgroundAlpha).toBe(0)
+    expect(ancestor.compositeAlpha).toBe(0.5)
+  }
+})
+
 test('one-pixel pointer-inert overlay at boundary is rejected', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel(labels[0]!, { exact: true }).evaluate((element) => {
