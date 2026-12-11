@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-11 · Login input contrast (draft)
+
+- Use the existing control-border token on the three pre-authentication inputs;
+  the login uses generic root tokens, not a saved or authenticated Banco theme.
+  The [synthetic receipt](docs/10-spec-development/2026-12-11-login-input-contrast.md)
+  records the contrast measurements, the green hosted head run and an earlier
+  untraced intermittent failure. Its disposition and final-source checks remain
+  open; no accessibility, pilot or release acceptance is implied.
+
 ## 2026-12-07 · Proposed catalog-command recovery boundary
 
 - Document a proposed receipt and sealing boundary for uncertain catalog writes,
