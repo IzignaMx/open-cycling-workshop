@@ -116,6 +116,156 @@ test('off-center one-pixel boundary overlay is rejected', async ({ page }) => {
   await expect(appearance(page, labels[0]!)).rejects.toThrow('Outside pixel differs')
 })
 
+test('translucent keyboard focus is checked against its rendered color', async ({ page }) => {
+  await page.goto('/')
+  await page.addStyleTag({
+    content:
+      'input:focus-visible { border-color: rgba(5, 0, 73, 0.8) !important; outline: 2px solid rgba(5, 0, 73, 0.8) !important; outline-offset: 0 !important }',
+  })
+  const before = await page.screenshot({ animations: 'disabled' })
+  await page.keyboard.press('Tab')
+  const result = await appearance(page, labels[0]!)
+  expect(result.outline.color[3]).toBe(0.8)
+  await assertPaintedKeyboardFocus(page, labels[0]!, before)
+})
+
+test('translucent unfocused borders remain unsupported', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel(labels[0]!, { exact: true }).evaluate((element) => {
+    ;(element as HTMLElement).style.setProperty('border-color', 'rgba(5, 0, 73, 0.8)', 'important')
+  })
+  await expect(appearance(page, labels[0]!)).rejects.toThrow('Unsupported non-opaque border')
+})
+
+test('an obscured outline cannot be substituted by a matching visible border', async ({ page }) => {
+  await page.goto('/')
+  await page.addStyleTag({
+    content:
+      'input:focus-visible { border: 2px solid rgba(5, 0, 73, 0.8) !important; outline: 2px solid rgba(5, 0, 73, 0.8) !important; outline-offset: 0 !important }',
+  })
+  const before = await page.screenshot({ animations: 'disabled' })
+  await page.keyboard.press('Tab')
+  const input = page.getByLabel(labels[0]!, { exact: true })
+  const result = await appearance(page, labels[0]!)
+  expect(result.focused).toBe(true)
+  expect(result.focusVisible).toBe(true)
+  expect(result.outline.color).toEqual([5, 0, 73, 0.8])
+  assertKeyboardFocus(result)
+  await input.evaluate((element) => {
+    const r = element.getBoundingClientRect()
+    const rectangles = [
+      [r.left - 8, r.top - 8, r.width + 16, 8],
+      [r.right, r.top, 8, r.height],
+      [r.left - 8, r.bottom, r.width + 16, 8],
+      [r.left - 8, r.top, 8, r.height],
+    ]
+    for (const [left, top, width, height] of rectangles) {
+      const cover = document.createElement('div')
+      Object.assign(cover.style, {
+        position: 'fixed',
+        left: `${left}px`,
+        top: `${top}px`,
+        width: `${width}px`,
+        height: `${height}px`,
+        background: 'white',
+        zIndex: '2147483647',
+        pointerEvents: 'none',
+      })
+      document.body.appendChild(cover)
+    }
+  })
+  const screenshot = await page.screenshot({ animations: 'disabled' })
+  const pixels = await input.evaluate(async (element, bytes) => {
+    const image = await createImageBitmap(
+      new Blob([Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0))], { type: 'image/png' }),
+    )
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const context = canvas.getContext('2d')!
+    context.drawImage(image, 0, 0)
+    const r = element.getBoundingClientRect()
+    const x = Math.floor((r.left + r.right) / 2)
+    const sample = (y: number) => Array.from(context.getImageData(x, y, 1, 1).data).slice(0, 3)
+    return {
+      outside: sample(Math.floor(r.top) - 2),
+      border: sample(Math.floor(r.top) + 1),
+      bounds: r.toJSON(),
+    }
+  }, screenshot.toString('base64'))
+  console.log('occlusion pixels', JSON.stringify(pixels))
+  expect(pixels.outside).toEqual([255, 255, 255])
+  expect(pixels.border).toEqual([55, 51, 109])
+  await expect(assertPaintedKeyboardFocus(page, labels[0]!, before)).rejects.toThrow(
+    /painted focus outline/,
+  )
+})
+
+test('low contrast translucent focus is rejected', async ({ page }) => {
+  await page.goto('/')
+  await page.addStyleTag({
+    content: 'input:focus-visible { outline: 2px solid rgba(5, 0, 73, 0.1) !important }',
+  })
+  await page.keyboard.press('Tab')
+  const result = await appearance(page, labels[0]!)
+  expect(result.focused).toBe(true)
+  expect(result.focusVisible).toBe(true)
+  expect(result.outline.style).toBe('solid')
+  expect(result.outline.width).toBe(2)
+  expect(result.outline.color).toEqual([5, 0, 73, 0.1])
+  expect(result.inside).toEqual([255, 255, 255])
+  for (const surface of result.surfaces) expect(surface.rgb).toEqual([255, 255, 255])
+  // Independently calculated alpha composite of rgba(5,0,73,.1) on white.
+  const rendered = result.outline.color.slice(0, 3).map((channel) => channel * 0.1 + 255 * 0.9)
+  expect(rendered).toEqual([230, 229.5, 236.8])
+  const screenshot = await page.screenshot({ animations: 'disabled' })
+  const pixel = await page
+    .getByLabel(labels[0]!, { exact: true })
+    .evaluate(async (element, bytes) => {
+      const image = await createImageBitmap(
+        new Blob([Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0))], { type: 'image/png' }),
+      )
+      const canvas = document.createElement('canvas')
+      canvas.width = image.width
+      canvas.height = image.height
+      const context = canvas.getContext('2d')!
+      context.drawImage(image, 0, 0)
+      const rect = element.getBoundingClientRect()
+      return Array.from(
+        context.getImageData(
+          Math.floor((rect.left + rect.right) / 2),
+          Math.floor(rect.top) - 1,
+          1,
+          1,
+        ).data,
+      ).slice(0, 3)
+    }, screenshot.toString('base64'))
+  pixel.forEach((channel, index) =>
+    expect(Math.abs(channel - rendered[index]!)).toBeLessThanOrEqual(2),
+  )
+  expect(contrast([230, 229.5, 236.8], [255, 255, 255])).toBeCloseTo(1.2464, 4)
+  expect(() => assertKeyboardFocus(result)).toThrow(/focus outline contrast/)
+})
+
+test('translucent focus with differing adjacent colors fails closed', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel(labels[0]!, { exact: true }).evaluate((element) => {
+    ;(element.closest('.workshop-panel') as HTMLElement).style.setProperty(
+      'background-color',
+      'rgb(240, 240, 240)',
+      'important',
+    )
+  })
+  await page.addStyleTag({
+    content: 'input:focus-visible { outline: 2px solid rgba(5, 0, 73, 0.8) !important }',
+  })
+  await page.keyboard.press('Tab')
+  const result = await appearance(page, labels[0]!)
+  expect(() => assertKeyboardFocus(result)).toThrow(
+    'Unsupported translucent focus with differing adjacent surfaces',
+  )
+})
+
 test('forced-colors focus occlusion is rejected', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' })
   await page.goto('/')

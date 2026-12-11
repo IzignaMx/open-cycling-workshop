@@ -132,7 +132,10 @@ export async function appearance(page: Page, label: string) {
     })
     const sides = (['Top', 'Right', 'Bottom', 'Left'] as const).map((side) => {
       const border = color(style[`border${side}Color`])
-      if (border[3] !== 1) throw new Error('Unsupported non-opaque border')
+      // Focus checks measure the outline, not the focused input border. The
+      // unfocused boundary check still requires an opaque border on every side.
+      if (border[3] !== 1 && element !== document.activeElement)
+        throw new Error('Unsupported non-opaque border')
       return {
         side,
         color: border.slice(0, 3) as [number, number, number],
@@ -291,14 +294,27 @@ export function assertBoundary(result: Appearance) {
   }
 }
 
+function renderedOutline(result: Appearance, surface: RGB): RGB {
+  const [r, g, b, alpha] = result.outline.color
+  // For a translucent outline our bounded pixel comparison assumes the same
+  // opaque backdrop inside and outside the input; otherwise fail closed.
+  if (alpha < 1 && result.inside.some((channel, i) => Math.abs(channel - surface[i]!) > 1))
+    throw new Error('Unsupported translucent focus with differing adjacent surfaces')
+  return [r, g, b].map((channel, i) => channel * alpha + surface[i]! * (1 - alpha)) as RGB
+}
+
 export function assertKeyboardFocus(result: Appearance) {
   expect(result.focused).toBe(true)
   expect(result.focusVisible).toBe(true)
   expect(['solid', 'auto']).toContain(result.outline.style)
   expect(result.outline.width).toBeGreaterThan(0)
-  expect(result.outline.color[3]).toBe(1)
+  expect(result.outline.color[3]).toBeGreaterThan(0)
+  expect(result.outline.color[3]).toBeLessThanOrEqual(1)
   for (const surface of result.surfaces) {
-    expect(contrast(result.outline.color.slice(0, 3) as RGB, surface.rgb)).toBeGreaterThanOrEqual(3)
+    expect(
+      contrast(renderedOutline(result, surface.rgb), surface.rgb),
+      'focus outline contrast',
+    ).toBeGreaterThanOrEqual(3)
   }
 }
 
@@ -306,6 +322,46 @@ export async function assertPaintedKeyboardFocus(page: Page, label: string, befo
   const result = await appearance(page, label)
   assertKeyboardFocus(result)
   const after = await page.screenshot({ animations: 'disabled' })
+  // The browser's automatic outline can overlap the border pixels. Compare a
+  // focused screenshot with the outline suppressed, keeping the border intact,
+  // so an indistinguishable border is never accepted as proof of outline paint.
+  const input = page.getByLabel(label, { exact: true })
+  const originalStyle = await input.evaluate((element) => {
+    const html = element as HTMLElement
+    const original = html.getAttribute('style')
+    const style = getComputedStyle(element)
+    const border = [style.borderTop, style.borderRight, style.borderBottom, style.borderLeft]
+    const rect = element.getBoundingClientRect().toJSON()
+    html.style.setProperty('outline', 'none', 'important')
+    const suppressed = getComputedStyle(element)
+    if (
+      suppressed.outlineStyle !== 'none' ||
+      JSON.stringify(border) !==
+        JSON.stringify([
+          suppressed.borderTop,
+          suppressed.borderRight,
+          suppressed.borderBottom,
+          suppressed.borderLeft,
+        ]) ||
+      JSON.stringify(rect) !== JSON.stringify(element.getBoundingClientRect().toJSON()) ||
+      element !== document.activeElement ||
+      !element.matches(':focus-visible')
+    ) {
+      if (original === null) element.removeAttribute('style')
+      else element.setAttribute('style', original)
+      throw new Error('Unsupported outline suppression: focus, geometry or border changed')
+    }
+    return original
+  })
+  let withoutOutline: Buffer
+  try {
+    withoutOutline = await page.screenshot({ animations: 'disabled' })
+  } finally {
+    await input.evaluate((element, original) => {
+      if (original === null) element.removeAttribute('style')
+      else element.setAttribute('style', original)
+    }, originalStyle)
+  }
   const matches = await page.getByLabel(label, { exact: true }).evaluate(
     async (element, data) => {
       async function pixels(base64: string) {
@@ -321,6 +377,7 @@ export async function assertPaintedKeyboardFocus(page: Page, label: string, befo
       }
       const oldImage = await pixels(data.before)
       const newImage = await pixels(data.after)
+      const noOutlineImage = await pixels(data.withoutOutline)
       const rect = element.getBoundingClientRect()
       const style = getComputedStyle(element)
       const inset =
@@ -360,9 +417,11 @@ export async function assertPaintedKeyboardFocus(page: Page, label: string, befo
               throw new Error('Focus sample offscreen')
             const oldPixel = oldImage.getImageData(x!, y!, 1, 1).data
             const newPixel = newImage.getImageData(x!, y!, 1, 1).data
+            const noOutlinePixel = noOutlineImage.getImageData(x!, y!, 1, 1).data
             if (
-              data.color.every((channel, i) => Math.abs(newPixel[i]! - channel) <= 3) &&
-              data.color.some((channel, i) => Math.abs(oldPixel[i]! - channel) > 3)
+              data.colors[side]!.every((channel, i) => Math.abs(newPixel[i]! - channel) <= 3) &&
+              data.colors[side]!.some((channel, i) => Math.abs(oldPixel[i]! - channel) > 3) &&
+              data.colors[side]!.some((channel, i) => Math.abs(noOutlinePixel[i]! - channel) > 3)
             )
               found = true
           }
@@ -374,7 +433,8 @@ export async function assertPaintedKeyboardFocus(page: Page, label: string, befo
     {
       before: before.toString('base64'),
       after: after.toString('base64'),
-      color: result.outline.color.slice(0, 3),
+      withoutOutline: withoutOutline.toString('base64'),
+      colors: result.surfaces.map((surface) => renderedOutline(result, surface.rgb)),
     },
   )
   // A changed pixel somewhere is not enough: require an outline-colored,
