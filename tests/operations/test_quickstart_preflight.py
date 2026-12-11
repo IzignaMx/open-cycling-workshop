@@ -2,6 +2,16 @@
 
 from __future__ import annotations
 
+import sys
+
+if __name__ == "__main__":
+    print(
+        "Run this test module with pytest: python -m pytest "
+        "tests/operations/test_quickstart_preflight.py",
+        file=sys.stderr,
+    )
+    raise SystemExit(2)
+
 import copy
 import errno
 import io
@@ -10,7 +20,6 @@ import os
 import shutil
 import socket
 import subprocess
-import sys
 import tempfile
 import unittest
 import uuid
@@ -267,6 +276,205 @@ def test_valid_path_parent_accepted_with_mocked_docker(
     assert not Path(args.backup_dir).exists()
 
 
+def test_direct_invocation_requires_pytest() -> None:
+    result = subprocess.run(
+        [sys.executable, str(Path(__file__).resolve())],
+        cwd=ROOT,
+        env={**os.environ, "PYTHONPATH": str(ROOT)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert result.stderr.strip() == (
+        "Run this test module with pytest: python -m pytest "
+        "tests/operations/test_quickstart_preflight.py"
+    )
+
+
+# Each mutation is a collected node: the full-Python proof permits exactly one
+# report per phase and cannot accept unittest subtest call reports.
+@pytest.mark.parametrize(
+    ("resource", "labeled", "kind"),
+    [
+        ("container", False, "name"),
+        ("container", True, "label"),
+        ("network", False, "name"),
+        ("network", True, "label"),
+        ("volume", False, "name"),
+        ("volume", True, "label"),
+        *(("image", False, name) for name in ("platform", "web", "operations")),
+    ],
+)
+def test_collision_matrix_refuses_names_tags_and_labels(
+    tmp_path: Path, resource: str, labeled: bool, kind: str
+) -> None:
+    project = f"ocwp-qs-{uuid.uuid4().hex}"
+    tag = project.removeprefix("ocwp-qs-")
+    values = {
+        ("container", "name"): f"{project}-api-1",
+        ("container", "label"): "foreign-container-id",
+        ("network", "name"): f"{project}_app_net",
+        ("network", "label"): "foreign-network-id",
+        ("volume", "name"): f"{project}_postgres_data",
+        ("volume", "label"): "foreign-volume",
+        **{
+            ("image", name): f"ocwp-{name}:quickstart-{tag}"
+            for name in ("platform", "web", "operations")
+        },
+    }
+    calls = []
+
+    def collision(*command: str, env: dict[str, str]) -> str:
+        calls.append(command)
+        if command[0] == resource and ("--filter" in command) == labeled:
+            return values[(resource, kind)] + "\n"
+        return ""
+
+    args = Namespace(
+        project=project,
+        port=free_port(),
+        secrets_dir=str(tmp_path / "secrets"),
+        backup_dir=str(tmp_path / "backups"),
+    )
+    with (
+        mock.patch.object(preflight, "resolve_config", side_effect=synthetic_config),
+        mock.patch.object(preflight, "docker", side_effect=collision),
+        pytest.raises(preflight.Refusal, match=resource),
+    ):
+        preflight.inspect(args)
+    assert all(c[0] == "compose" or c[1] == "ls" for c in calls)
+
+
+@pytest.mark.parametrize(
+    ("profiled", "defect"),
+    [(profiled, defect) for profiled in (False, True) for defect in ("udp", "missing")],
+)
+def test_refuses_udp_and_missing_port_in_both_resolved_configs(
+    tmp_path: Path, profiled: bool, defect: str
+) -> None:
+    def altered(*args: object, **kwargs: object) -> dict:
+        config = synthetic_config(*args, **kwargs)
+        if kwargs.get("all_profiles") == profiled:
+            if defect == "udp":
+                config["services"]["edge"]["ports"][0]["protocol"] = "udp"
+            else:
+                config["services"]["edge"]["ports"] = []
+        return config
+
+    args = Namespace(
+        project=f"ocwp-qs-{uuid.uuid4().hex}",
+        port=free_port(),
+        secrets_dir=str(tmp_path / "secrets"),
+        backup_dir=str(tmp_path / "backups"),
+    )
+    with (
+        mock.patch.object(preflight, "docker", return_value=""),
+        mock.patch.object(preflight, "resolve_config", side_effect=altered),
+        pytest.raises(preflight.Refusal, match="port"),
+    ):
+        preflight.inspect(args)
+
+
+if os.name == "nt":
+
+    @pytest.mark.parametrize("suffix", ["fresh.", "fresh ", "CON.txt", "nested/NUL/child"])
+    def test_refuses_ambiguous_windows_path_components_before_docker(
+        tmp_path: Path, suffix: str
+    ) -> None:
+        args = Namespace(
+            project=f"ocwp-qs-{uuid.uuid4().hex}",
+            port=free_port(),
+            secrets_dir=str(tmp_path / suffix),
+            backup_dir=str(tmp_path / "backups"),
+        )
+        with (
+            mock.patch.object(preflight, "docker", side_effect=AssertionError("Docker reached")),
+            pytest.raises(preflight.Refusal),
+        ):
+            preflight.inspect(args)
+
+
+_SERVICES = (
+    "postgres",
+    "api",
+    "bootstrap",
+    "branding-assets-init",
+    "migrate",
+    "worker",
+    "edge",
+    "operations",
+    "operations-restore",
+)
+_MOUNTS = (
+    ("postgres", 0),
+    ("postgres", 1),
+    ("api", 0),
+    ("branding-assets-init", 0),
+    ("edge", 0),
+    ("edge", 1),
+    ("operations", 0),
+    ("operations", 1),
+    ("operations-restore", 0),
+    ("operations-restore", 1),
+)
+_MUTATIONS = [
+    mutation
+    for name in _SERVICES
+    for mutation in [
+        (name, None, "image"),
+        *(
+            (name, index, field)
+            for mount_name, index in _MOUNTS
+            if mount_name == name
+            for field in ("source", "target", "read_only", "missing")
+        ),
+    ]
+]
+
+
+@pytest.mark.parametrize(("name", "index", "field"), _MUTATIONS)
+def test_each_profiled_service_image_and_mount_is_checked(
+    tmp_path: Path, name: str, index: int | None, field: str
+) -> None:
+    tag = uuid.uuid4().hex
+    project = f"ocwp-qs-{tag}"
+    secret = (tmp_path / "secrets").resolve()
+    backup = (tmp_path / "backups").resolve()
+    env = {
+        "OCWP_HTTP_PORT": "18888",
+        "OCWP_SECRETS_DIR": str(secret),
+        "OCWP_BACKUP_DIR": str(backup),
+    }
+    ordinary = synthetic_config(project, env, all_profiles=False)
+    profiled = synthetic_config(project, env, all_profiles=True)
+    assert set(profiled["services"]) == set(_SERVICES)
+    assert {
+        (service_name, i)
+        for service_name, service in profiled["services"].items()
+        for i, _ in enumerate(service.get("volumes", []))
+    } == set(_MOUNTS)
+    preflight.validate_config(ordinary, profiled, project, 18888, tag, secret, backup)
+    config = copy.deepcopy(profiled)
+    if field == "image":
+        config["services"][name]["image"] = "foreign:latest"
+    else:
+        assert index is not None
+        mounts = config["services"][name]["volumes"]
+        if field == "missing":
+            mounts.pop(index)
+        else:
+            value = {
+                "source": "other",
+                "target": "/other",
+                "read_only": not mounts[index].get("read_only", False),
+            }[field]
+            mounts[index][field] = value
+    with pytest.raises(preflight.Refusal):
+        preflight.validate_config(ordinary, config, project, 18888, tag, secret, backup)
+
+
 class QuickstartPreflightTests(unittest.TestCase):
     def setUp(self) -> None:
         self.enterContext(
@@ -307,24 +515,6 @@ class QuickstartPreflightTests(unittest.TestCase):
                     preflight.inspect(args)
                 docker.assert_not_called()
 
-    def test_refuses_ambiguous_windows_path_components_before_docker(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            for suffix in ("fresh.", "fresh ", "CON.txt", "nested/NUL/child"):
-                with self.subTest(suffix=suffix):
-                    args = Namespace(
-                        project=f"ocwp-qs-{uuid.uuid4().hex}",
-                        port=free_port(),
-                        secrets_dir=str(Path(temporary) / suffix),
-                        backup_dir=str(Path(temporary) / "backups"),
-                    )
-                    with (
-                        mock.patch.object(
-                            preflight, "docker", side_effect=AssertionError("Docker reached")
-                        ),
-                        self.assertRaises(preflight.Refusal),
-                    ):
-                        preflight.inspect(args)
-
     def test_existing_secret_path_is_refused_before_docker(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             args = Namespace(
@@ -337,40 +527,6 @@ class QuickstartPreflightTests(unittest.TestCase):
                 with self.assertRaises(preflight.Refusal):
                     preflight.inspect(args)
                 docker.assert_not_called()
-
-    def test_refuses_udp_and_missing_port_in_both_resolved_configs(self) -> None:
-        original = preflight.resolve_config
-        for profiled in (False, True):
-            for defect in ("udp", "missing"):
-                with self.subTest(profiled=profiled, defect=defect):
-
-                    def altered(
-                        *args: object,
-                        selected_profile: bool = profiled,
-                        selected_defect: str = defect,
-                        **kwargs: object,
-                    ) -> dict:
-                        config = original(*args, **kwargs)
-                        if kwargs.get("all_profiles") == selected_profile:
-                            ports = config["services"]["edge"]["ports"]
-                            if selected_defect == "udp":
-                                ports[0]["protocol"] = "udp"
-                            else:
-                                config["services"]["edge"]["ports"] = []
-                        return config
-
-                    with tempfile.TemporaryDirectory() as temporary:
-                        args = Namespace(
-                            project=f"ocwp-qs-{uuid.uuid4().hex}",
-                            port=free_port(),
-                            secrets_dir=str(Path(temporary) / "secrets"),
-                            backup_dir=str(Path(temporary) / "backups"),
-                        )
-                        with (
-                            mock.patch.object(preflight, "resolve_config", side_effect=altered),
-                            self.assertRaisesRegex(preflight.Refusal, "port"),
-                        ):
-                            preflight.inspect(args)
 
     def test_refuses_changed_service_image(self) -> None:
         original = preflight.resolve_config
@@ -505,55 +661,6 @@ class QuickstartPreflightTests(unittest.TestCase):
             ):
                 preflight.inspect(args)
 
-    def test_collision_matrix_refuses_names_tags_and_labels(self) -> None:
-        real_docker = preflight.docker
-        project = f"ocwp-qs-{uuid.uuid4().hex}"
-        tag = project.removeprefix("ocwp-qs-")
-        cases = [
-            ("container", False, f"{project}-api-1"),
-            ("container", True, "foreign-container-id"),
-            ("network", False, f"{project}_app_net"),
-            ("network", True, "foreign-network-id"),
-            ("volume", False, f"{project}_postgres_data"),
-            ("volume", True, "foreign-volume"),
-            *(
-                ("image", False, f"ocwp-{name}:quickstart-{tag}")
-                for name in ("platform", "web", "operations")
-            ),
-        ]
-        with tempfile.TemporaryDirectory() as temporary:
-            args = Namespace(
-                project=project,
-                port=free_port(),
-                secrets_dir=str(Path(temporary) / "secrets"),
-                backup_dir=str(Path(temporary) / "backups"),
-            )
-            for resource, labeled, value in cases:
-                with self.subTest(resource=resource, labeled=labeled, value=value):
-                    calls = []
-
-                    def collision(
-                        *command: str,
-                        env: dict[str, str],
-                        resource: str = resource,
-                        labeled: bool = labeled,
-                        value: str = value,
-                        calls: list = calls,
-                    ) -> str:
-                        calls.append(command)
-                        if command[0] == "compose":
-                            return real_docker(*command, env=env)
-                        if command[0] == resource and ("--filter" in command) == labeled:
-                            return value + "\n"
-                        return ""
-
-                    with (
-                        mock.patch.object(preflight, "docker", side_effect=collision),
-                        self.assertRaisesRegex(preflight.Refusal, resource),
-                    ):
-                        preflight.inspect(args)
-                    self.assertTrue(all(c[0] == "compose" or c[1] == "ls" for c in calls))
-
     def test_refuses_volumes_from_existing_container(self) -> None:
         original = preflight.resolve_config
 
@@ -598,52 +705,6 @@ class QuickstartPreflightTests(unittest.TestCase):
                 self.assertRaisesRegex(preflight.Refusal, "[Mm]ount"),
             ):
                 preflight.inspect(args)
-
-    def test_each_profiled_service_image_and_mount_is_checked(self) -> None:
-        tag = uuid.uuid4().hex
-        project = f"ocwp-qs-{tag}"
-        with tempfile.TemporaryDirectory() as temporary:
-            secret = (Path(temporary) / "secrets").resolve()
-            backup = (Path(temporary) / "backups").resolve()
-            env = {k: v for k, v in os.environ.items() if not k.startswith(("COMPOSE_", "OCWP_"))}
-            env.update(
-                {
-                    "COMPOSE_DISABLE_ENV_FILE": "1",
-                    "OCWP_IMAGE_TAG": f"quickstart-{tag}",
-                    "OCWP_HTTP_PORT": "18888",
-                    "OCWP_SECRETS_DIR": str(secret),
-                    "OCWP_BACKUP_DIR": str(backup),
-                }
-            )
-            ordinary = preflight.resolve_config(project, env, all_profiles=False)
-            profiled = preflight.resolve_config(project, env, all_profiles=True)
-
-            def validate(config: dict) -> None:
-                preflight.validate_config(ordinary, config, project, 18888, tag, secret, backup)
-
-            validate(profiled)
-            for name, service in profiled["services"].items():
-                with self.subTest(service=name, mutation="image"):
-                    config = copy.deepcopy(profiled)
-                    config["services"][name]["image"] = "foreign:latest"
-                    with self.assertRaises(preflight.Refusal):
-                        validate(config)
-                for index, mount in enumerate(service.get("volumes", [])):
-                    for field, value in (
-                        ("source", "other"),
-                        ("target", "/other"),
-                        ("read_only", not mount.get("read_only", False)),
-                    ):
-                        with self.subTest(service=name, mount=index, field=field):
-                            config = copy.deepcopy(profiled)
-                            config["services"][name]["volumes"][index][field] = value
-                            with self.assertRaises(preflight.Refusal):
-                                validate(config)
-                    with self.subTest(service=name, mount=index, field="missing"):
-                        config = copy.deepcopy(profiled)
-                        config["services"][name]["volumes"].pop(index)
-                        with self.assertRaises(preflight.Refusal):
-                            validate(config)
 
     def test_existing_volume_is_refused_without_changing_it(self) -> None:
         real_docker = preflight.docker
@@ -905,14 +966,8 @@ def _real_compose_config_without_daemon_resource_listing(tmp_path: Path) -> None
 if os.name != "nt" and not sys.platform.startswith("linux"):
     del QuickstartPreflightTests.test_refuses_port_already_bound_with_reuse
 
-if os.name != "nt":
-    del QuickstartPreflightTests.test_refuses_ambiguous_windows_path_components_before_docker
 
 if os.environ.get("OCWP_TEST_REAL_COMPOSE") == "1":
     test_real_compose_config_without_daemon_resource_listing = (
         _real_compose_config_without_daemon_resource_listing
     )
-
-
-if __name__ == "__main__":
-    unittest.main()

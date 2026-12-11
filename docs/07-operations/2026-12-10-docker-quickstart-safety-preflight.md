@@ -113,6 +113,29 @@ After adding an explicit simulated Windows privilege-error-code regression, the
 same focused selections reported 39 passes and 66 passed subtests on Windows,
 and 38 passes and 62 passed subtests on WSL; neither selection skipped a test.
 
+Hosted [run 48880968600](https://github.com/IzignaMx/open-cycling-workshop/actions/runs/48880968600)
+failed on PR head `c9ccc85a0add8ce0339b93e34eb9ca841079f05c`: shard A's
+full-Python report plugin aborted with `duplicate_phase` after two subtests were
+reported passed. In a local reproduction, pytest emitted multiple call-phase
+reports for the same parent node and triggered the same verifier error. The
+retained collection and reproduction identify the collision matrix as the likely
+first node, but the hosted log did not name it. The qualification verifier rejected
+the incomplete full-Python receipt; it did not independently establish three
+separate Python, psycopg or PostgreSQL test failures. Shard A cleanup reported
+owned containers absent.
+
+The successor replaces four subtest matrices with independently collected
+parametrized cases without changing the receipt verifier. Run this test module
+with `python -m pytest tests/operations/test_quickstart_preflight.py`; direct
+Python execution exits nonzero rather than silently running only unittest cases.
+Before that runner guard, the focused Windows selection passed 101 cases; an
+isolated WSL selection passed 97. With the guard regression added, those
+selections passed 102 and 98 cases respectively. On WSL, the local harness also
+passed the pytest reports for all 98 cases through the repository's reporting
+hook, but is not a full contained worker receipt. Exact-successor hosted CI
+remains pending;
+the historical failure is retained and is not erased by the local passes.
+
 The earlier Docker-unavailable preflight selection also passed on Ubuntu WSL2 with
 Python 3.14.4: 29 passes and 62 passed subtests, using pytest's pure-Python
 files from the Windows project environment with plugin autoload disabled and
