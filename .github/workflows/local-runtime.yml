@@ -40,6 +40,45 @@ jobs:
           path: artifacts/local-runtime.json
           if-no-files-found: error
 
+  arm64-runtime:
+    name: Full Compose runtime (native Linux ARM64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.17.0'
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: docker/setup-buildx-action@v3
+      - name: Require a native ARM64 host and Docker daemon
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "${RUNNER_ARCH:-}" == ARM64 && "$(uname -m)" == aarch64 ]]
+          daemon_arch="$(docker info --format '{{.Architecture}}')"
+          [[ "$daemon_arch" == aarch64 || "$daemon_arch" == arm64 ]]
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ocwp/web exec playwright install --with-deps chromium
+      - name: Fresh ARM64 stack, browser offline sync and PostgreSQL restore
+        run: python scripts/ci/local_compose_smoke.py --browser --evidence artifacts/local-runtime-arm64.json
+      - name: Upload exact-commit native ARM64 runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-runtime-evidence-arm64
+          path: artifacts/local-runtime-arm64.json
+          if-no-files-found: error
+
   arm64-native-decoder:
     if: github.event.repository.private == false && toJSON(github.event.repository.private) == 'false'
     runs-on: ubuntu-24.04-arm
