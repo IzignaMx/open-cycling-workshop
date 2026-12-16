@@ -282,6 +282,13 @@ sufficient protection against host/storage loss.
 
 ## Executable evidence and remaining gates
 
+The full Compose smoke has separate hosted Linux x86-64 and native Linux ARM64
+lanes. The ARM64 lane checks the runner and Docker daemon architecture before
+running the same browser, persistence and restore checks; its receipt is
+`local-runtime-evidence-arm64`. Treat it as evidence only after the candidate's
+exact run succeeds. An ARM64 hosted pass is not Docker Desktop acceptance for
+macOS or Windows, physical Raspberry Pi acceptance, or a packaged release.
+
 `python scripts/ci/local_compose_smoke.py --browser` creates a random, disposable
 Compose project and random synthetic secrets. It checks the resolved network/port
 contract, builds images, starts a fresh PG18 volume, migrates, creates an admin,
