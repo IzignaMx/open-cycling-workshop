@@ -7,6 +7,9 @@ SET log_min_error_statement = 'panic';
 \set app_password `cat /run/secrets/postgres_password`
 -- A missing/unreadable/short file fails before CREATE ROLE; output is not secret.
 SELECT 1 / (length(:'app_password') >= 32)::integer AS valid_secret \gset
+-- Fail early, never trim silently: a CR (e.g. a Windows-edited CRLF file) would become part of
+-- the role password and no longer match the CR-free value the application reads.
+SELECT 1 / (position(E'\r' in :'app_password') = 0)::integer AS secret_has_no_carriage_return \gset
 CREATE ROLE ocwp LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION
     PASSWORD :'app_password';
 \unset app_password

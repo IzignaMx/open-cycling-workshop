@@ -45,3 +45,17 @@ def test_admin_secret_is_opt_in(tmp_path: Path) -> None:
     destination = tmp_path / "secrets"
     initialize_secrets(destination)
     assert not (destination / "admin_password.txt").exists()
+
+
+def test_secret_files_are_single_line_terminated_by_lf_only(tmp_path: Path) -> None:
+    # Regression: on Windows, text-mode writes turned "\n" into "\r\n". The trailing CR
+    # became part of the PostgreSQL role password (psql `cat` strips only the LF) while
+    # the application used the CR-free value, so `migrate` failed with
+    # "password authentication failed". Read BYTES: `read_text().strip()` hides the CR.
+    destination = tmp_path / "secrets"
+    initialize_secrets(destination, include_admin=True)
+    for path in destination.iterdir():
+        raw = path.read_bytes()
+        assert b"\r" not in raw, f"{path.name} contains a carriage return"
+        assert raw.endswith(b"\n"), f"{path.name} must end with a single LF"
+        assert raw.count(b"\n") == 1, f"{path.name} must be exactly one line"
