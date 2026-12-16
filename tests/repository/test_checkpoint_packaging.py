@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import subprocess
 import zipfile
 from pathlib import Path
+
+import pytest
 
 from scripts.release.package_checkpoint import package_checkpoint
 
@@ -67,3 +71,27 @@ def test_package_checkpoint_creates_cloneable_bundle_and_clean_source_zip(tmp_pa
         listing = archive.namelist()
     assert listing == ["ocwp-checkpoint-test/", "ocwp-checkpoint-test/README.md"]
     assert all("/.git/" not in path for path in listing)
+
+    receipt_path = output_dir / "ocwp-checkpoint-test-manifest.json"
+    assert receipt_path.is_file(), "Source checkpoint lacks a verification manifest"
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    assert receipt["schema_version"] == 1
+    assert receipt["kind"] == "source-checkpoint"
+    assert receipt["commit"] == expected_head
+    assert receipt["branch"] == "bootstrap/v0.1"
+    assert receipt["files"] == {
+        artifact.name: {
+            "sha256": hashlib.sha256(artifact.read_bytes()).hexdigest(),
+            "size_bytes": artifact.stat().st_size,
+        }
+        for artifact in (artifacts.source_zip, artifacts.bundle)
+    }
+
+    git(repo, "branch", "old-checkpoint", env=env)
+    (repo / "README.md").write_text("new checkpoint\n", encoding="utf-8")
+    git(repo, "commit", "-qam", "test: advance HEAD", env=env)
+    with pytest.raises(ValueError, match="must match the archived commit"):
+        package_checkpoint(
+            repo=repo, output_dir=output_dir, artifact_stem="mismatch", branch="old-checkpoint"
+        )
+    assert not list(output_dir.glob("mismatch*"))
