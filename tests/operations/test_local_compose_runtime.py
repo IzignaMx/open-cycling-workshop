@@ -670,3 +670,17 @@ def test_unavailable_initial_restart_clock_does_not_skip_qualification(monkeypat
         assert calls[-1] == failure
         assert cycles[0]["status"] == "passed" and cycles[1]["status"] == "failed"
     assert all("elapsed_seconds" not in record for record in cycles)
+
+
+def test_native_arm64_runs_full_compose_smoke_with_separate_evidence() -> None:
+    workflow = source(".github/workflows/local-runtime.yml")
+    assert "  arm64-runtime:\n" in workflow, "Full native ARM64 Compose lane is missing"
+    runtime = workflow.split("  arm64-runtime:\n", 1)[1].split("  arm64-native-decoder:\n", 1)[0]
+    assert "runs-on: ubuntu-24.04-arm" in runtime
+    assert "uname -m" in runtime
+    assert "docker info" in runtime
+    assert "RUNNER_ARCH" in runtime
+    assert "--browser --evidence artifacts/local-runtime-arm64.json" in runtime
+    assert "name: local-runtime-evidence-arm64" in runtime
+    assert "setup-qemu" not in runtime
+    assert "continue-on-error" not in runtime
