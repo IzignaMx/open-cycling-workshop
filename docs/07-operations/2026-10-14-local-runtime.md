@@ -170,6 +170,26 @@ secret, followed by service recreation and successful login/readiness checks.
 Auth-secret rotation invalidates existing sessions. Do not regenerate the entire
 secret directory or reuse development credentials to repair an existing install.
 
+### PWA admission on disposable test installations only
+
+A successful password check is not proof that the PWA can admit a workshop.
+The local Compose default leaves `OCWP_CUTOVER_ENABLED=false`; the current PWA
+requires `baseline-v1` and may show a client update message after successful login
+when that protocol is not advertised. Do not keep retrying or reset browser data.
+
+For reproducible qualification rather than a live rollout, use the repository's
+`python scripts/ci/local_compose_smoke.py --browser` with Docker and the browser
+dependencies described below. It creates its own project and credentials,
+requires no existing workshop state, and explicitly activates cutover for its
+disposable organization only. It checks floor zero before activation and
+`baseline-v1` afterward. The browser reauthenticates against the isolated
+restored database and checks that the backed-up order is visible before the
+test can pass. No flags or defaults in normal Compose change.
+
+Do not apply this synthetic procedure to an existing installation. For future
+real-workshop activation, see [cutover safeguards](2026-10-14-server-cutover.md).
+Do not use a passing hosted run to qualify Docker Desktop or an actual pilot.
+
 ## 4. Check the actual boundary
 
 ```sh

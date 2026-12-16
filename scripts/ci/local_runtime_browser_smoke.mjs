@@ -54,6 +54,7 @@ export function validateInput(input) {
     'password',
     'datasetIncarnation',
     'historicalCustomerId',
+    'historicalOrderId',
   ]
   assert.equal(Boolean(input && typeof input === 'object' && !Array.isArray(input)), true)
   assert.deepEqual(Object.keys(input).sort(), keys.sort())
@@ -67,6 +68,7 @@ export function validateInput(input) {
     'userId',
     'datasetIncarnation',
     'historicalCustomerId',
+    'historicalOrderId',
   ]) {
     assert.match(input[key], /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
   }
@@ -473,6 +475,28 @@ async function run() {
     assert.equal(freshSession.admission.datasetIncarnation, recovered.datasetIncarnation)
     scoped(await snapshot(page), recovered.datasetIncarnation)
     assert.equal((await api(freshSession.token, '/auth/me')).status, 200)
+
+    step = 'restored_order_visible'
+    const restoredOrder = await api(
+      freshSession.token,
+      `/service-orders/${input.historicalOrderId}`,
+    )
+    assert.equal(restoredOrder.status, 200)
+    assert.equal(restoredOrder.body.order_id, input.historicalOrderId)
+    assert.equal(restoredOrder.body.customer_id, input.historicalCustomerId)
+    const restoredCard = page.getByRole('listitem', {
+      name: 'Orden Disposable runtime repair',
+      exact: true,
+    })
+    await expect(restoredCard).toBeVisible()
+    await expect(restoredCard.getByText('Recibida', { exact: true })).toBeVisible()
+    await restoredCard.getByRole('button', { name: 'Ver cliente y bicicleta' }).click()
+    await expect(
+      restoredCard.getByText('Disposable runtime customer', { exact: true }),
+    ).toBeVisible()
+    await expect(
+      restoredCard.getByText('Disposable runtime bicycle', { exact: true }),
+    ).toBeVisible()
 
     step = 'backed_up_checkpoint_refused'
     const refused = await api(freshSession.token, '/sync/deltas/page', {

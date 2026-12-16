@@ -94,6 +94,7 @@ test('fixture input is closed and only accepts its loopback origin and exact ide
     password: 'synthetic',
     datasetIncarnation: id,
     historicalCustomerId: id,
+    historicalOrderId: id,
   }
   assert.deepEqual(validateInput(valid), valid)
   for (const change of [
@@ -101,6 +102,7 @@ test('fixture input is closed and only accepts its loopback origin and exact ide
     { base: 'http://127.0.0.1:80/path' },
     { password: '' },
     { userId: 'unknown' },
+    { historicalOrderId: 'unknown' },
     { token: 'secret' },
   ])
     assert.throws(() => validateInput({ ...valid, ...change }))
@@ -184,4 +186,21 @@ test('readmission failure preserves the exact assertion, timeout, rethrow and st
     assert.ok(block.includes(`step = 'offline_readmission_${phase}'`))
   }
   assert.match(block, /throw error\s+\}\s*$/)
+})
+
+test('synthetic recovery must show the backed-up order in the restored app', () => {
+  const browser = readFileSync(smokeUrl, 'utf8')
+  const runner = readFileSync(
+    new URL('../../scripts/ci/local_compose_smoke.py', import.meta.url),
+    'utf8',
+  )
+  const restore = browser.indexOf("step = 'restored_order_visible'")
+  assert.ok(restore > browser.indexOf("step = 'fresh_same_principal_baseline'"))
+  assert.ok(restore < browser.indexOf("report('recovery_verified')"))
+  assert.ok(browser.includes('/service-orders/${input.historicalOrderId}'))
+  assert.ok(browser.includes("name: 'Orden Disposable runtime repair'"))
+  assert.ok(
+    runner.indexOf('order_id = json.loads(body)["order_id"]') < runner.indexOf('"cutover_fixture"'),
+  )
+  assert.ok(runner.includes('"historicalOrderId": order_id'))
 })
