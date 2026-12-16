@@ -26,7 +26,10 @@ def initialize_secrets(destination: Path, *, include_admin: bool = False) -> Non
         values["admin_password.txt"] = secrets.token_urlsafe(32)
     for name, value in values.items():
         descriptor = os.open(destination / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        # newline="\n": on Windows text mode would otherwise write CRLF. A trailing CR becomes
+        # part of the PostgreSQL role password (psql strips only the LF) while consumers that
+        # strip whitespace use the CR-free value, so migrations fail with a password mismatch.
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(value + "\n")
 
 
