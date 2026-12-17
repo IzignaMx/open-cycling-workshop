@@ -857,6 +857,31 @@ def main() -> int:
             )
             assert code == 201
             customer_id = json.loads(body)["customer_id"]
+            code, _, body = request(
+                base,
+                "/api/v1/bicycles",
+                token=token,
+                payload={
+                    "location_id": bootstrap["location_id"],
+                    "customer_id": customer_id,
+                    "brand": "Disposable runtime bicycle",
+                },
+            )
+            assert code == 201
+            bicycle_id = json.loads(body)["bicycle_id"]
+            code, _, body = request(
+                base,
+                "/api/v1/service-orders",
+                token=token,
+                payload={
+                    "location_id": bootstrap["location_id"],
+                    "customer_id": customer_id,
+                    "bicycle_id": bicycle_id,
+                    "reported_problem": "Disposable runtime repair",
+                },
+            )
+            assert code == 201
+            order_id = json.loads(body)["order_id"]
             # Historical REST data predates activation; do not fabricate a cache.
             code, _, body = request(base, "/api/v1/auth/context", token=token)
             assert code == 200 and json.loads(body)["snapshot_protocol"] is None
@@ -921,6 +946,7 @@ def main() -> int:
                         "password": values["admin_password"],
                         "datasetIncarnation": original_incarnation,
                         "historicalCustomerId": customer_id,
+                        "historicalOrderId": order_id,
                     }
                 )
                 browser.expect("ready_for_backup")
@@ -1081,7 +1107,8 @@ def main() -> int:
                 browser.finish()
                 evidence["authenticated_recovery"] = (
                     "passed: old-token 401, backed-up checkpoint 409 with fresh token, "
-                    "unchanged journal recovery hold, hidden overlay, fresh same-user work"
+                    "restored order visible in app, unchanged journal recovery hold, "
+                    "hidden overlay, fresh same-user work"
                 )
             checks.append("pg18_backup_restore_schema_counts_and_nonempty_target_refusal")
             # The unmodified base command returns to the ORIGINAL database, proving
