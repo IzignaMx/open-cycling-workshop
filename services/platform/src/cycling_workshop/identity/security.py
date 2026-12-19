@@ -1,14 +1,17 @@
 from __future__ import annotations
 
+import secrets
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import cache
 from typing import Any
 from uuid import UUID
 
 import jwt
 from argon2 import PasswordHasher
-from argon2.exceptions import InvalidHashError, VerificationError
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
 from cycling_workshop.identity.domain import Principal
 from cycling_workshop.shared.ids import new_id
@@ -16,7 +19,7 @@ from cycling_workshop.shared.ids import new_id
 
 class PasswordService:
     def __init__(self) -> None:
-        self._hasher = PasswordHasher()
+        self._hasher = _new_hasher()
 
     def hash(self, password: str) -> str:
         if len(password) < 12:
@@ -26,8 +29,39 @@ class PasswordService:
     def verify(self, encoded: str, password: str) -> bool:
         try:
             return self._hasher.verify(encoded, password)
-        except (VerificationError, InvalidHashError):
+        except VerifyMismatchError:
             return False
+        except (VerificationError, InvalidHashError, UnicodeEncodeError):
+            # Nothing was hashed: the stored value is not a usable Argon2 hash (a
+            # legacy or corrupt row, malformed or not ASCII) or the password cannot
+            # be encoded. Answering at once would beat a real mismatch by an order
+            # of magnitude, so the same password is verified against the decoy. An
+            # unencodable password fails there too, which keeps every cause equally
+            # cheap.
+            with suppress(VerificationError, InvalidHashError, UnicodeEncodeError):
+                self._hasher.verify(self.decoy_hash(), password)
+            return False
+
+    def decoy_hash(self) -> str:
+        """Hash to verify against when there is no usable account to verify.
+
+        A caller must not be able to tell a missing account from a wrong password
+        by how long the answer takes, so the missing case pays for one Argon2id
+        verification as well. The result is never a credential of any account.
+        """
+        return _decoy_password_hash()
+
+
+def _new_hasher() -> PasswordHasher:
+    return PasswordHasher()
+
+
+@cache
+def _decoy_password_hash() -> str:
+    # A random throwaway password hashed once per process by a hasher built the
+    # same way as the enrolled accounts' hasher, so both verifications cost the
+    # same. It does not go through PasswordService.hash, which a test may stub.
+    return _new_hasher().hash(secrets.token_urlsafe(32))
 
 
 @dataclass(frozen=True, slots=True)

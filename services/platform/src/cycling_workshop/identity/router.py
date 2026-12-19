@@ -12,7 +12,8 @@ from cycling_workshop.identity.administration import AdministrationService
 from cycling_workshop.identity.cutover import (
     WriteAdmission,
     commit_admitted,
-    lock_compatibility,
+    lock_organization_if_present,
+    validate_compatibility,
     validate_incarnation,
     write_admission,
 )
@@ -32,17 +33,22 @@ def login(
     request: Request,
     session: Annotated[Session, Depends(get_session)],
 ) -> LoginResponse:
-    organization = lock_compatibility(session, payload.organization_id)
-    account = SqlAlchemyUserRepository(session).get_by_username(
-        organization_id=payload.organization_id,
-        username=payload.username,
-        for_update=True,
-    )
-    if (
-        account is None
-        or not account.is_active
-        or not PasswordService().verify(account.password_hash, payload.password.get_secret_value())
-    ):
+    organization = lock_organization_if_present(session, payload.organization_id)
+    account = None
+    if organization is not None:
+        validate_compatibility(organization)
+        account = SqlAlchemyUserRepository(session).get_by_username(
+            organization_id=payload.organization_id,
+            username=payload.username,
+            for_update=True,
+        )
+    # Every attempt with an encodable password pays for one Argon2id verification
+    # and every failure answers alike, so the response and its timing do not reveal
+    # whether the organization, the account or the password was wrong (SEC-004).
+    passwords = PasswordService()
+    stored_hash = account.password_hash if account is not None else passwords.decoy_hash()
+    password_matches = passwords.verify(stored_hash, payload.password.get_secret_value())
+    if organization is None or account is None or not account.is_active or not password_matches:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid credentials")
 
     token_service: SessionTokenService = request.app.state.session_tokens

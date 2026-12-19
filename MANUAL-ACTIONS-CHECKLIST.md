@@ -20,6 +20,21 @@
 This is partial synthetic evidence, not an installation, recovery, release or
 pilot acceptance.
 
+## 2026-12-17 · Login anti-enumeration
+
+- [x] Make unknown-organization, unknown-account, inactive-account and wrong-password
+      login failures indistinguishable by status, body and verification work. RED,
+      GREEN, SQLite and PostgreSQL 18.4 results are in the
+      [receipt](docs/10-spec-development/2026-12-17-login-anti-enumeration.md).
+- [ ] Qualify the exact final candidate with hosted checks and independent review.
+- [ ] Measure the login across a real network and under load, and decide how
+      unauthenticated attempts are bounded: rate limiting or lockout, and verifying
+      the password outside the organization row lock. Every attempt with an
+      encodable password now costs one Argon2id verification, so this is more
+      pressing than before; none of it is implemented.
+- [ ] Retain separate accessibility, physical device, installation, recovery, pilot
+      and release gates. This change is not acceptance for any of them.
+
 ## 2026-12-07 · PWA icons synthetic preflight
 
 - [x] Add locally served PWA manifest icons and exercise built precache, synthetic
