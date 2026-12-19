@@ -2,14 +2,12 @@
 
 ## 2026-12-19 · Login follow-ups (SEC-004)
 
-- Stop sending `Server-Timing` on responses under `/api/v1/auth/` (every other
-  route keeps it), and answer 422 instead of an unhandled 500 when a new
+- In the default configuration, omit the middleware's `Server-Timing` header
+  under `/api/v1/auth/`. Answer 422 instead of an unhandled 500 when a new
   password cannot be encoded for hashing (creating a user, resetting or changing
-  a password). Narrow the wording of the login anti-enumeration receipt after its
-  delta review. The
+  a password). The
   [receipt](docs/10-spec-development/2026-12-19-login-followups.md) records the
-  evidence and the limits; it does not claim that the response time a caller can
-  measure from outside is equal across the causes.
+  evidence and limits, without claiming equal external response times.
 
 ## 2026-12-19 · Upgrade and rollback rehearsal (synthetic)
 

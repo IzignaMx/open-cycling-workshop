@@ -6,9 +6,9 @@ Partial development evidence from a Windows 11 development host for two follow-u
 
 ## Change
 
-- Responses under `/api/v1/auth/` no longer carry `Server-Timing`. The header reported the server-side duration at 0.01 ms resolution, which removes network jitter for a caller who compares the causes of a failed login by time. Every other route keeps it, including the inventory routes, whose privacy test expects it. `X-Request-ID` is unchanged. The test is a path prefix in the middleware (`_NO_SERVER_TIMING_PREFIXES`), so an unknown route under that prefix omits the header too.
-- A new password that UTF-8 cannot encode, such as a lone surrogate (valid JSON, and within the length bounds the request schema enforced), is now rejected by the `NewPassword` type with 422 and the project's validation response, which carries no `input` field. Before, creating a user, resetting a password or changing one answered 500 `internal server error` and logged an error, because `PasswordService.hash` raises on text it cannot encode. Nothing is created or changed. Accents and characters outside the Basic Multilingual Plane remain valid.
-- The two login comparisons of SEC-004 (SQLite in `test_auth_api.py`, PostgreSQL in `test_login_postgres.py`) no longer exclude `Server-Timing`, so reintroducing the header under the prefix makes them fail instead of being ignored.
+- In the default app configuration, the middleware no longer adds `Server-Timing` when the decoded URL path starts with `/api/v1/auth/`. Other paths keep their previous behavior; the inventory privacy test still expects the header. `X-Request-ID` is unchanged.
+- A new password that UTF-8 cannot encode, such as a lone surrogate decoded from a JSON escape, is now rejected by the `NewPassword` type with 422 and the project's validation response, which carries no `input` field. Before, creating a user, resetting a password or changing one with this input answered 500 `internal server error` and logged an error, because `PasswordService.hash` raises on text it cannot encode. In the tested cases nothing is created or changed. Accents and characters outside the Basic Multilingual Plane remain valid.
+- The two login comparisons of SEC-004 (SQLite in `test_auth_api.py`, PostgreSQL in `test_login_postgres.py`) include `Server-Timing` if present. The separate `test_auth_server_timing.py` tests that the middleware omits it on the tested authentication responses.
 - The wording nits of the delta review are applied (see the last section). No migration, schema, OpenAPI or client change; the contract test passes unchanged.
 
 ## Callers of `PasswordService.hash`
@@ -32,14 +32,14 @@ The fourth reviewer read `b5cc4ad` and the merge `96d293f` read-only and returne
 
 - "Uniform and cheaper, not an oracle" (receipt) and "equally fast for every cause" (CHANGELOG) were stronger than the 0.2 to 0.5 ms residual for an unknown organization that the same documents list. They now say that the four causes agree to within about 0.5 ms in process.
 - The sentence "any such timing channel is now the only remaining one" presented an unmeasured hypothesis as fact. It now says that a lock-wait difference is a remaining candidate that the change neither measured nor equalized, in addition to the cheap-path residual.
-- "Every attempt with an encodable password" is qualified with "that passes request validation": `LoginRequest` bounds the password to 1 to 1024 characters, so a longer one answers 422 before any hashing. The qualifier is in the receipt, the checklist and the comment in `router.py`.
+- The original review noted that requests rejected by validation do not reach verification. The corrected wording also excludes other pre-verification refusals; it does not assert equal external timing.
 - The receipt's review-state wording and a test comment in `test_auth_api.py` that implied the unencodable path would become "slower than the rest" under a fixed-password decoy step (it would charge every cause the same full verification) are corrected.
 - The message of `b5cc4ad` says that the receipt records the limits it "measured": hashes with cheaper parameters, failures inside `verify` and the memory the decoy needs at start-up. Only the first was measured; the receipt itself says that the other two were reasoned from the code or read from the library. The published commit is not rewritten.
 
 ## Open boundaries
 
-- Omitting `Server-Timing` removes one source of precision. It does not make the response time a caller can measure from outside equal across the causes: the cheap-path residual and the lock-wait candidate recorded in the SEC-004 receipt remain, and nothing here was measured across a network or under load.
-- The omission is a path prefix. A future route that makes authentication decisions outside `/api/v1/auth/`, such as password recovery, would have to be added to the list.
+- Omitting the middleware's timing header does not establish equal external response times. The remaining differences described in the SEC-004 receipt were not qualified under real network conditions or load.
+- The omission applies to the default deployment and matching decoded paths. It does not cover alternate mount configurations, intermediary-added headers, or authentication routes outside this prefix.
 - The 422 for an unencodable new password was checked for status, the absence of the input in the body and the log, and the absence of side effects; its body was not compared with other clients' expectations, and the OpenAPI document is unchanged.
 - SQLite and PostgreSQL 18.4 on one Windows host with native processes. The hosted checks and an independent review of the exact head are recorded on the pull request, not here.
-- The commits carry a DCO sign-off but no GPG signature, because the key's passphrase was not available to the session that created them.
+- The four commits at the first published head (`efcd801`) each carry a DCO sign-off and a GPG signature that GitHub reports as valid. This supersedes the earlier unsigned statement, which described the unpublished commits before they were signed.

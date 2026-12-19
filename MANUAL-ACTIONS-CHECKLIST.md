@@ -45,11 +45,12 @@ pilot acceptance.
 - [x] Qualify the exact final candidate with hosted checks and independent review:
       `96d293f` passed 12 of 12 hosted checks, four read-only reviews returned
       approve with nits and no blocking finding, and it was merged as `0fdc0b1`.
-- [ ] Measure the login across a real network and under load, and decide how
-      unauthenticated attempts are bounded: rate limiting or lockout, and verifying
-      the password outside the organization row lock. Every attempt that passes
-      request validation with an encodable password now costs one Argon2id
-      verification, so this is more pressing than before; none of it is implemented.
+- [ ] Qualify login behavior across a real network and under representative load,
+      and decide how to bound unauthenticated work: rate limits or lockout, and
+      verification outside the organization row lock. Requests that reach
+      password verification with an encodable password incur an Argon2id
+      verification; earlier refusals are excluded. The additional controls are
+      not implemented.
 - [ ] Retain separate accessibility, physical device, installation, recovery, pilot
       and release gates. This change is not acceptance for any of them.
 
