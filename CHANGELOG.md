@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-19 · Upgrade and rollback rehearsal (synthetic)
+
+- Record a synthetic upgrade from the historical V0.1 qualification schema
+  (0004) to 0014. The original-column row fingerprints matched after stepwise
+  and single-command upgrades, and the three downgrade attempts were refused.
+  Restoring the pre-upgrade backup recovered the original rows and passed the old
+  API's login and read checks; no writes were tested on that restored copy. On
+  that same copy the new API reported ready and the diagnostic passed, but the
+  only login tried (administrator) returned 503. The old API's customer writes
+  on the migrated and activated copies are not a supported rollback. The
+  [receipt](docs/10-spec-development/2026-12-19-upgrade-rollback-rehearsal.md)
+  records privilege, dataset, orchestration and recovery limits.
+
 ## 2026-12-07 · Proposed catalog-command recovery boundary
 
 - Document a proposed receipt and sealing boundary for uncertain catalog writes,
