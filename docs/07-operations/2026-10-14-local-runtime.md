@@ -131,7 +131,11 @@ curl --fail http://localhost:8080/health/ready
 ```
 
 Expected: migration exited with code 0; API, worker, PostgreSQL and edge running.
-Readiness is HTTP 200 with `status: ready`, `environment: production`. If migration
+Readiness is HTTP 200 with `status: ready`, `environment: production`. Readiness
+and `ocwpctl doctor` (`checks.schema`) also require the database's Alembic revision
+to be at least the one this build needs: an older snapshot restored under a newer
+build answers 503 (the log says what was found) until it is migrated, while a newer
+expand-only schema stays ready. If migration
 fails, API and worker must stay stopped; inspect the error and resolve it without
 bypassing the gate. Do not delete a volume to make startup succeed.
 

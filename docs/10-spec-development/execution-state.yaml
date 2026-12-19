@@ -2,6 +2,24 @@ schema: 1
 
 current_checkpoint: inventory_shop_workshop_plan_20261127
 
+readiness_schema_revision_20261219:
+  status: partial
+  evidence: docs/10-spec-development/2026-12-19-readiness-schema-revision.md
+  base: d6181fd30e4846ebb9a38612614205efd68bf0f5
+  follows: upgrade_rollback_rehearsal_20261219
+  scope: health_ready_and_ocwpctl_doctor_and_status_check_the_schema_revision_behind_refused_newer_accepted_by_policy
+  new_tests: RED_then_GREEN_sqlite_and_postgresql_18_4_12_mutations_each_killed
+  local_sqlite: 790_passed_185_skipped_zero_failed
+  local_postgresql_18_4: 953_passed_6_skipped_zero_failed
+  rehearsal_scenario_rerun: restored_0004_ready_503_doctor_exit_1_administrator_login_503_migrated_0014_ready_200_doctor_ok
+  newer_schema_acceptance: policy_not_a_compatibility_proof
+  compose_health_check: not_exercised
+  local_verification: local_verified_hosted_pending
+  hosted_candidate: pending
+  independent_review: pending
+  release: V0.1_partial
+  deployment: not_performed
+
 upgrade_rollback_rehearsal_20261219:
   status: partial
   evidence: docs/10-spec-development/2026-12-19-upgrade-rollback-rehearsal.md

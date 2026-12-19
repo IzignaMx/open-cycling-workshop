@@ -17,6 +17,7 @@ from cycling_workshop.branding.http import BrandingBodyLimit, branding_path
 from cycling_workshop.branding.router import router as branding_router
 from cycling_workshop.customers.router import router as customers_router
 from cycling_workshop.db.registry import register_models
+from cycling_workshop.db.schema_revision import MINIMUM_SCHEMA_REVISION, schema_revision_problem
 from cycling_workshop.identity.admin_router import router as administration_router
 from cycling_workshop.identity.context import router as context_router
 from cycling_workshop.identity.router import router as identity_router
@@ -74,7 +75,17 @@ def create_app(
         try:
             with factory() as session:
                 session.execute(text("SELECT 1"))
+                problem = schema_revision_problem(session.connection())
         except Exception:
+            return JSONResponse(status_code=503, content={"status": "unavailable"})
+        if problem is not None:
+            # The public answer stays the same; the reason is for the operator's logs.
+            logging.getLogger(__name__).warning(
+                "readiness refused: %s (found %s, this build needs at least %s)",
+                problem.code,
+                ", ".join(problem.found) or "none",
+                MINIMUM_SCHEMA_REVISION,
+            )
             return JSONResponse(status_code=503, content={"status": "unavailable"})
         return HealthReadyResponse(environment=settings.environment)
 
