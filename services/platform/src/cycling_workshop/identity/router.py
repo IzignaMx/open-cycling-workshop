@@ -42,9 +42,9 @@ def login(
             username=payload.username,
             for_update=True,
         )
-    # Every attempt pays for exactly one Argon2id verification and every failure
-    # answers alike, so the response and its timing do not reveal whether the
-    # organization, the account or the password was wrong (SEC-004).
+    # Every attempt with an encodable password pays for one Argon2id verification
+    # and every failure answers alike, so the response and its timing do not reveal
+    # whether the organization, the account or the password was wrong (SEC-004).
     passwords = PasswordService()
     stored_hash = account.password_hash if account is not None else passwords.decoy_hash()
     password_matches = passwords.verify(stored_hash, payload.password.get_secret_value())

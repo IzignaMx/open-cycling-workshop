@@ -9,9 +9,9 @@
 - [ ] Qualify the exact final candidate with hosted checks and independent review.
 - [ ] Measure the login across a real network and under load, and decide how
       unauthenticated attempts are bounded: rate limiting or lockout, and verifying
-      the password outside the organization row lock. Every attempt now costs one
-      Argon2id verification, so this is more pressing than before; none of it is
-      implemented.
+      the password outside the organization row lock. Every attempt with an
+      encodable password now costs one Argon2id verification, so this is more
+      pressing than before; none of it is implemented.
 - [ ] Retain separate accessibility, physical device, installation, recovery, pilot
       and release gates. This change is not acceptance for any of them.
 

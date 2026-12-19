@@ -370,6 +370,44 @@ def test_login_with_an_unencodable_password_against_an_unusable_stored_hash_is_a
     assert response.text == '{"detail":"invalid credentials"}'
 
 
+def test_login_with_an_unencodable_password_hashes_nothing_for_every_cause(monkeypatch) -> None:
+    # An unencodable password must fail before any hashing in the account step and in
+    # the decoy step alike, so every cause makes the same two refused calls and none
+    # pays for a verification. A decoy step that verified another password would
+    # charge a full verification here and make this path slower than the rest.
+    raw = '{"organization_id":"%s","username":"%s","password":"\\ud800 long enough password"}'
+    real_verify = PasswordHasher.verify
+    outcomes: list[str] = []
+
+    def recording_verify(self: PasswordHasher, encoded: str, password: str) -> bool:
+        try:
+            result = real_verify(self, encoded, password)
+        except Exception as error:
+            outcomes.append(type(error).__name__)
+            raise
+        outcomes.append("verified")
+        return result
+
+    monkeypatch.setattr(PasswordHasher, "verify", recording_verify)
+    active = build_client()
+    inactive = build_client(active=False)
+    causes = {
+        "existing account": (active, "org-1", "admin"),
+        "unknown username": (active, "org-1", "nobody"),
+        "unknown organization": (active, "org-missing", "admin"),
+        "inactive account": (inactive, "org-1", "admin"),
+    }
+    for name, (client, organization_id, username) in causes.items():
+        outcomes.clear()
+        response = client.post(
+            LOGIN_PATH,
+            content=raw % (organization_id, username),
+            headers={"content-type": "application/json"},
+        )
+        assert response.status_code == 401, name
+        assert outcomes == ["UnicodeEncodeError", "UnicodeEncodeError"], name
+
+
 def test_login_fails_closed_before_any_password_work_when_compatibility_is_refused(
     monkeypatch,
 ) -> None:
