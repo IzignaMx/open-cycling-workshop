@@ -31,6 +31,21 @@ or static test is not a claim that this ran on a laptop, tablet or Raspberry Pi.
   Record image IDs and the source commit. Release image-digest/provenance work is
   separate. Core remains AGPL-3.0-only with no required external SaaS.
 
+### Image-only package preflight
+
+The experimental `docker-compose.image-only.yml` overlay removes inherited
+build definitions from the local Compose model and disables image pulls. It
+requires explicit references to four preloaded images (platform, web,
+operations and PostgreSQL). It does not change the documented source-build
+flow, the loopback binding or the cutover default.
+
+`python scripts/ci/image_only_compose_check.py` compares both Compose models
+from a temporary directory without Dockerfiles, checks every profile and
+requires all four image references. This checks configuration only: it does
+not test that an archive loads, that an absent local image fails at startup,
+or that a workshop can install or restore the packaged runtime. A candidate
+archive must still pass those checks on its target hosts.
+
 ## Prerequisites
 
 Docker Engine with Compose v2 is needed. The LAN override uses `!override` and
