@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 from argon2 import PasswordHasher
 from cycling_workshop.app import create_app
 from cycling_workshop.db.base import Base
@@ -210,14 +211,23 @@ def test_login_failures_are_indistinguishable_for_every_cause() -> None:
 def test_login_spends_one_password_verification_on_every_path(monkeypatch) -> None:
     # Skipping the Argon2id work for a missing or inactive account would let a
     # caller tell accounts apart by response time, so every path pays it once.
+    # Count the service call and the Argon2 verification underneath it, so that a
+    # path that hashes twice is seen as well as one that hashes not at all.
     calls: list[str] = []
+    hashed: list[str] = []
     real_verify = PasswordService.verify
+    real_hasher_verify = PasswordHasher.verify
 
     def counting_verify(self: PasswordService, encoded: str, password: str) -> bool:
         calls.append(encoded)
         return real_verify(self, encoded, password)
 
+    def counting_hasher_verify(self: PasswordHasher, encoded: str, password: str) -> bool:
+        hashed.append(encoded)
+        return real_hasher_verify(self, encoded, password)
+
     monkeypatch.setattr(PasswordService, "verify", counting_verify)
+    monkeypatch.setattr(PasswordHasher, "verify", counting_hasher_verify)
     active = build_client()
     inactive = build_client(active=False)
     cases = {
@@ -229,9 +239,11 @@ def test_login_spends_one_password_verification_on_every_path(monkeypatch) -> No
     }
     for name, (client, overrides, expected) in cases.items():
         calls.clear()
+        hashed.clear()
         response = _login(client, **overrides)
         assert response.status_code == expected, name
         assert len(calls) == 1, name
+        assert len(hashed) == 1, name
 
 
 def test_login_for_a_missing_account_verifies_against_a_hash_with_real_account_cost(
@@ -263,6 +275,19 @@ def test_decoy_hash_is_stable_within_the_process_and_is_an_argon2id_hash() -> No
     assert first.startswith("$argon2id$")
 
 
+def test_decoy_hash_does_not_depend_on_the_password_service_hash_method(monkeypatch) -> None:
+    # A test that stubs PasswordService.hash must not be able to poison the decoy
+    # that the whole process caches.
+    from cycling_workshop.identity import security
+
+    security._decoy_password_hash.cache_clear()
+    monkeypatch.setattr(PasswordService, "hash", lambda self, password: "stubbed-not-a-hash")
+    try:
+        assert PasswordService().decoy_hash().startswith("$argon2id$")
+    finally:
+        security._decoy_password_hash.cache_clear()
+
+
 def test_login_with_an_unencodable_password_fails_like_any_other_wrong_password() -> None:
     # A lone surrogate is valid JSON but cannot be encoded for hashing. It must be
     # a plain 401 for every cause, not a 500 that also writes an error log line.
@@ -288,14 +313,27 @@ def test_login_with_an_unencodable_password_fails_like_any_other_wrong_password(
     assert len({repr(value) for value in observed.values()}) == 1, observed
 
 
-def test_login_against_a_stored_value_that_is_not_an_argon2_hash_still_costs_a_verification(
-    monkeypatch,
-) -> None:
-    client = build_client()
+UNUSABLE_STORED_HASHES = [
+    "not-an-argon2-hash",
+    "caf\u00e9-not-an-ascii-hash",
+    "$argon2id$garbage",
+    "",
+]
+
+
+def _store_password_hash(client: TestClient, value: str) -> None:
     with client.app.state.session_factory.begin() as session:
         account = session.get(UserRecord, "user-1")
         assert account is not None
-        account.password_hash = "not-an-argon2-hash"
+        account.password_hash = value
+
+
+@pytest.mark.parametrize("stored", UNUSABLE_STORED_HASHES)
+def test_login_against_a_stored_value_that_cannot_be_verified_still_costs_a_verification(
+    monkeypatch, stored
+) -> None:
+    client = build_client()
+    _store_password_hash(client, stored)
     real_verify = PasswordHasher.verify
     verified: list[str] = []
 
@@ -306,10 +344,30 @@ def test_login_against_a_stored_value_that_is_not_an_argon2_hash_still_costs_a_v
     monkeypatch.setattr(PasswordHasher, "verify", recording_verify)
 
     assert _login(client).status_code == 401
-    # The unparsable stored value is refused, then the decoy is verified in its place.
-    assert verified[0] == "not-an-argon2-hash"
+    # The unusable stored value is refused without hashing anything, then the decoy
+    # is verified in its place so the answer is not faster than a real mismatch.
+    assert verified[0] == stored
     assert len(verified) == 2
     assert verified[1].startswith("$argon2id$")
+
+
+def test_login_with_an_unencodable_password_against_an_unusable_stored_hash_is_a_plain_401() -> (
+    None
+):
+    # The decoy verification of the previous case must survive a password that
+    # cannot be encoded; otherwise the two corrupt inputs together become a 500.
+    client = build_client()
+    _store_password_hash(client, "not-an-argon2-hash")
+    content = (
+        '{"organization_id":"org-1","username":"admin","password":"\\ud800 long enough password"}'
+    )
+
+    response = client.post(
+        LOGIN_PATH, content=content, headers={"content-type": "application/json"}
+    )
+
+    assert response.status_code == 401
+    assert response.text == '{"detail":"invalid credentials"}'
 
 
 def test_login_fails_closed_before_any_password_work_when_compatibility_is_refused(

@@ -6,16 +6,16 @@ login_anti_enumeration_20261217:
   status: partial
   evidence: docs/10-spec-development/2026-12-17-login-anti-enumeration.md
   base: 91effefcd6ab0bb9816fac9419d58f1c9bcc4ad4
-  scope: POST_auth_login_only_unknown_org_unknown_account_inactive_account_wrong_password
+  scope: POST_auth_login_and_PasswordService_verify_unknown_org_unknown_account_inactive_account_wrong_password_unusable_stored_hash
   requirements: SEC-004_and_threat_model_section_7
-  new_tests: 3_RED_then_GREEN_plus_4_review_followup_tests_2_RED_2_gap_closing_mutation_checked_plus_1_PostgreSQL_RED_on_base
-  local_sqlite: 776_passed_184_skipped_zero_failed
-  local_postgresql_18_4: 945_passed_6_skipped_zero_failed
+  new_tests: 3_RED_then_GREEN_plus_review_followups_each_RED_where_behavior_changed_8_mutations_each_killed_plus_1_PostgreSQL_RED_on_base
+  local_sqlite: 781_passed_184_skipped_zero_failed
+  local_postgresql_18_4: 950_passed_6_skipped_zero_failed
   timing_probe: in_process_sqlite_median_ratio_13_42_before_1_01_after_not_a_network_measurement
   unauthenticated_attempt_cost: one_argon2id_verification_each_org_row_lock_held_open_boundary
   rate_limiting_and_lockout: not_implemented
   hosted_candidate: pending
-  independent_review: approve_with_nits_demonstrated_findings_fixed_or_listed
+  independent_review: two_approve_with_nits_third_commit_delta_pending
   release: V0.1_partial
   deployment: not_performed
 

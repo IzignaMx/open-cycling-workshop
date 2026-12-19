@@ -4,12 +4,14 @@
 
 - Make every failed `POST /api/v1/auth/login` look alike: an unknown organization
   now answers 401 `invalid credentials` instead of 503 `compatibility_state_invalid`,
-  and each attempt costs one Argon2id verification, against a per-process decoy
-  hash when the account does not exist (an inactive account is verified against its
-  own hash, an unparsable stored hash costs a decoy verification and an unencodable
-  password is a plain mismatch). In-process medians on SQLite went from 47 ms for a
-  wrong password against 3.5 to 4.5 ms for the other causes, to about 54 ms for all
-  four. The
+  and each attempt with an encodable password costs one Argon2id verification,
+  against a per-process decoy hash when the account does not exist. An inactive
+  account is verified against its own hash, and a stored value that Argon2 cannot
+  use (not a hash, malformed or non-ASCII) costs a decoy verification. A password
+  that cannot be encoded (a lone surrogate) is a plain mismatch that fails before
+  any hashing, equally fast for every cause. In-process medians on SQLite went from
+  47 ms for a wrong password against 3.5 to 4.5 ms for the other causes, to about
+  54 ms for all four. The
   [receipt](docs/10-spec-development/2026-12-17-login-anti-enumeration.md) keeps
   rate limiting, the cost of unauthenticated attempts, hosted qualification and
   release gates open.

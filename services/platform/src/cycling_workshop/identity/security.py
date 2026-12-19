@@ -11,7 +11,7 @@ from uuid import UUID
 
 import jwt
 from argon2 import PasswordHasher
-from argon2.exceptions import InvalidHashError, VerificationError
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
 from cycling_workshop.identity.domain import Principal
 from cycling_workshop.shared.ids import new_id
@@ -29,14 +29,17 @@ class PasswordService:
     def verify(self, encoded: str, password: str) -> bool:
         try:
             return self._hasher.verify(encoded, password)
-        except InvalidHashError:
-            # A stored value that is not an Argon2 hash (a legacy or corrupt row)
-            # must not answer faster than a real one, so it costs one verification.
-            with suppress(VerificationError, UnicodeEncodeError):
-                self._hasher.verify(self.decoy_hash(), password)
+        except VerifyMismatchError:
             return False
-        except (VerificationError, UnicodeEncodeError):
-            # A lone surrogate cannot be encoded, so it can match no stored hash.
+        except (VerificationError, InvalidHashError, UnicodeEncodeError):
+            # Nothing was hashed: the stored value is not a usable Argon2 hash (a
+            # legacy or corrupt row, malformed or not ASCII) or the password cannot
+            # be encoded. Answering at once would beat a real mismatch by an order
+            # of magnitude, so the same password is verified against the decoy. An
+            # unencodable password fails there too, which keeps every cause equally
+            # cheap.
+            with suppress(VerificationError, InvalidHashError, UnicodeEncodeError):
+                self._hasher.verify(self.decoy_hash(), password)
             return False
 
     def decoy_hash(self) -> str:
