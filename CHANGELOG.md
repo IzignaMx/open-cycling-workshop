@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-19 · Readiness checks the schema revision
+
+- `/health/ready`, `ocwpctl doctor` and `ocwpctl status` now refuse a database
+  whose Alembic revision is behind the revision the build was written against
+  (0014 today) and accept a newer one by policy. The public readiness answer is
+  unchanged (503 `unavailable`); the reason is logged, and `doctor` reports
+  `checks.schema`. This answers the finding of the upgrade and rollback
+  rehearsal, where a restored 0004 database was reported ready although the
+  administrator login returned 503. The
+  [receipt](docs/10-spec-development/2026-12-19-readiness-schema-revision.md)
+  keeps the Compose health check, other accounts, load and a compatibility
+  window for newer schemas open.
+
 ## 2026-12-19 · Upgrade and rollback rehearsal (synthetic)
 
 - Record a synthetic upgrade from the historical V0.1 qualification schema

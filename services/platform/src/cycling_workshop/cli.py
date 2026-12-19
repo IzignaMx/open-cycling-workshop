@@ -13,6 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from cycling_workshop.api.errors import ApiError
+from cycling_workshop.db.schema_revision import schema_revision_problem
 from cycling_workshop.db.session import build_engine
 from cycling_workshop.identity.admin_cli import create_first_owner
 from cycling_workshop.identity.branding_cli import adopt_branding
@@ -40,10 +41,13 @@ def doctor_report(settings: Settings) -> dict[str, object]:
         engine = build_engine(settings)
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
+            problem = schema_revision_problem(connection)
         engine.dispose()
         checks["database"] = "ok"
+        checks["schema"] = "ok" if problem is None else f"error:{problem.code}"
     except Exception as exc:  # operational command must report rather than crash
         checks["database"] = f"error:{type(exc).__name__}"
+        checks["schema"] = "unchecked"
 
     checks["auth_secret"] = "ok" if len(settings.auth_secret) >= 32 else "error:too_short"
     ok = all(value == "ok" for value in checks.values())

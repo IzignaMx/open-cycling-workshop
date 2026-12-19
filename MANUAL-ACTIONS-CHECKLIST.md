@@ -1,14 +1,37 @@
 # Open Cycling Workshop Platform · Manual Actions & Blockers Checklist
 
+## 2026-12-19 · Readiness checks the schema revision
+
+- [x] Make `/health/ready`, `ocwpctl doctor` and `ocwpctl status` refuse a schema
+      behind the build's minimum revision and accept a newer one by policy. RED,
+      GREEN, mutation and PostgreSQL 18.4 results are in the
+      [receipt](docs/10-spec-development/2026-12-19-readiness-schema-revision.md);
+      they are local evidence, and the hosted checks and the independent review
+      of the exact head are the next item.
+- [ ] Qualify the exact candidate with hosted checks and independent review.
+- [ ] Log the exception class when readiness cannot read the version table. It
+      answers 503 without a record, as every failure of the probe did before.
+- [ ] Exercise the Compose health check on a restored older-schema database; today
+      it is inferred from the Compose file.
+- [ ] Decide whether a build should also refuse a schema ahead of a declared
+      compatibility window. Today only a schema behind the minimum is refused.
+- [ ] Align or explain the revision window of `ocwpctl cutover` (0010 to 0014)
+      against `MINIMUM_SCHEMA_REVISION`.
+
+This is partial synthetic evidence, not an installation, recovery, release or
+pilot acceptance.
+
 ## 2026-12-19 · Upgrade and rollback rehearsal (synthetic)
 
 - [x] Rehearse the 0004 to 0014 upgrade, the `downgrade` refusals, restoring the
       pre-upgrade backup and the cutover activation on synthetic data. See the
       [receipt](docs/10-spec-development/2026-12-19-upgrade-rollback-rehearsal.md).
-- [ ] Decide what `/health/ready` and `ocwpctl doctor` should report when the
+- [x] Decide what `/health/ready` and `ocwpctl doctor` should report when the
       schema revision is behind or ahead of the binary. In this rehearsal both
       passed on the restored 0004 database, where the only login tried (the
-      administrator) returned 503.
+      administrator) returned 503. Decided and implemented: a schema behind the
+      build is refused and a newer one is accepted by policy; see the
+      [readiness receipt](docs/10-spec-development/2026-12-19-readiness-schema-revision.md).
 - [ ] Repeat the rehearsal on the Compose images, on Linux and macOS, with the
       documented non-superuser database owner, a `load` dataset for lock times,
       a worker and a client queue.
