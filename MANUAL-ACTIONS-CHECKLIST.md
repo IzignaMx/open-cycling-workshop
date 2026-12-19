@@ -1,5 +1,23 @@
 # Open Cycling Workshop Platform · Manual Actions & Blockers Checklist
 
+## 2026-12-19 · Upgrade and rollback rehearsal (synthetic)
+
+- [x] Rehearse the 0004 to 0014 upgrade, the `downgrade` refusals, restoring the
+      pre-upgrade backup and the cutover activation on synthetic data. See the
+      [receipt](docs/10-spec-development/2026-12-19-upgrade-rollback-rehearsal.md).
+- [ ] Decide what `/health/ready` and `ocwpctl doctor` should report when the
+      schema revision is behind or ahead of the binary; today both report ready on
+      a restored 0004 database where every login returns 503.
+- [ ] Repeat the rehearsal on the Compose images, on Linux and macOS, with a `load`
+      dataset for lock times, and with the worker and a client queue.
+- [ ] Exercise the current backup bundle tool (it needs `pg_dump` and `pg_restore`)
+      on an older-schema database and record the refusal it gives.
+- [ ] Define which prior schema snapshots are supported, so the migration
+      preservation item below can close.
+
+This is partial synthetic evidence, not an installation, recovery, release or
+pilot acceptance.
+
 ## 2026-12-07 · PWA icons synthetic preflight
 
 - [x] Add locally served PWA manifest icons and exercise built precache, synthetic
@@ -2721,6 +2739,7 @@ is claimed.
 - [x] **Run Alembic `0001 → HEAD` against an empty PostgreSQL 18.4 database.**
   - Evidence: `test_postgres_18_migrates_to_head_with_expected_v01_tables` passed; E2E seed script repeats the empty→head path on every run.
 - [ ] **Run migration preservation tests from every supported prior schema snapshot once those snapshots exist.**
+  - Partial evidence (2026-12-19): one starting point, schema 0004 to 0014 on synthetic data, in the [rehearsal receipt](docs/10-spec-development/2026-12-19-upgrade-rollback-rehearsal.md). This stays open until the supported snapshots are defined.
 - [x] **Verify `postgresql://` and `postgres://` provider URIs are normalized to psycopg v3 and work end-to-end.**
   - Evidence: `tests/db/test_database_url.py` 3/3 green plus real psycopg connections through the normalized URL.
 - [ ] **Verify tenant/location foreign-key invariants on PostgreSQL, not only SQLite surrogate tests.**

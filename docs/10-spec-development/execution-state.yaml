@@ -2,6 +2,24 @@ schema: 1
 
 current_checkpoint: inventory_shop_workshop_plan_20261127
 
+upgrade_rollback_rehearsal_20261219:
+  status: partial
+  evidence: docs/10-spec-development/2026-12-19-upgrade-rollback-rehearsal.md
+  base: 91effefcd6ab0bb9816fac9419d58f1c9bcc4ad4
+  scope: schema_0004_to_0014_synthetic_postgresql_18_4_windows_host_native_processes
+  upgrade: ten_stepwise_and_one_single_run_passed_8_original_tables_identical
+  application_rollback: old_binary_still_reads_and_writes_on_migrated_and_activated_database_only_old_alembic_refuses
+  downgrade: refused_forward_only_at_0014_schema_and_data_unchanged
+  restore_pre_upgrade_backup: passed_with_old_release_tooling_new_binary_on_old_schema_ready_200_login_503
+  open_finding: readiness_and_doctor_do_not_check_schema_revision
+  compose_images: not_exercised
+  worker_and_client_queues: not_exercised
+  real_installation_and_load_dataset: not_performed
+  hosted_candidate: pending
+  independent_review: pending
+  release: V0.1_partial
+  deployment: not_performed
+
 catalog_command_recovery_proposal_20261207:
   status: proposed_not_accepted
   evidence: docs/02-technical-architecture/2026-12-07-proposed-catalog-command-receipts.md

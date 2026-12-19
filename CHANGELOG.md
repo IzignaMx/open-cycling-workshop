@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-19 · Upgrade and rollback rehearsal (synthetic)
+
+- Record one rehearsal that upgraded a synthetic database from the V0.1
+  qualification schema (0004) to 0014 and tried the ways back. All 8 original
+  tables kept their data under ten stepwise upgrades and under one `upgrade head`,
+  every `downgrade` was refused as forward-only, restoring the pre-upgrade backup
+  recovered the old state, and the old API still read and wrote on the migrated
+  and on the cutover-activated database. `/health/ready` and `ocwpctl doctor`
+  stayed green on a restored 0004 database where every login returned 503. The
+  [receipt](docs/10-spec-development/2026-12-19-upgrade-rollback-rehearsal.md)
+  keeps real installations, load datasets, the Compose images, the worker and
+  client queues open.
+
 ## 2026-12-07 · Proposed catalog-command recovery boundary
 
 - Document a proposed receipt and sealing boundary for uncertain catalog writes,
