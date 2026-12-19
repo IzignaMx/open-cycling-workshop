@@ -72,3 +72,16 @@ def test_doctor_report_does_not_claim_a_schema_when_the_database_is_unreachable(
     assert report["ok"] is False
     assert str(report["checks"]["database"]).startswith("error:")
     assert report["checks"]["schema"] == "unchecked"
+
+
+def test_doctor_report_fails_when_the_version_table_cannot_be_read(tmp_path: Path) -> None:
+    path = tmp_path / "doctor.sqlite"
+    engine = create_engine(f"sqlite+pysqlite:///{path.as_posix()}")
+    with engine.begin() as connection:
+        connection.execute(text("CREATE TABLE alembic_version (revision_id VARCHAR(32) NOT NULL)"))
+    engine.dispose()
+
+    report = doctor_report(_sqlite_settings(path))
+
+    assert report["ok"] is False
+    assert report["checks"]["schema"] == "unchecked"

@@ -107,3 +107,34 @@ def test_readiness_is_unavailable_when_the_schema_cannot_serve_this_build(
     assert response.json() == {"status": "unavailable"}
     assert any(reason in record.getMessage() for record in caplog.records)
     engine.dispose()
+
+
+def test_readiness_log_names_the_revision_found_and_the_minimum(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # The runbook tells the operator that the log says what was found.
+    monkeypatch.setattr(logging.getLogger("cycling_workshop.app"), "disabled", False)
+    client, engine = _client_with_schema(tmp_path, ["0004"])
+    with caplog.at_level(logging.WARNING):
+        response = client.get("/health/ready")
+    engine.dispose()
+    assert response.status_code == 503
+    assert any(
+        record.levelno == logging.WARNING
+        and "schema_behind" in record.getMessage()
+        and "found 0004" in record.getMessage()
+        and f"at least {MINIMUM_SCHEMA_REVISION}" in record.getMessage()
+        for record in caplog.records
+    )
+
+
+def test_readiness_is_unavailable_when_the_version_table_cannot_be_read(tmp_path: Path) -> None:
+    # A version table that exists but cannot be read must not be reported as ready.
+    engine = create_engine(f"sqlite+pysqlite:///{(tmp_path / 'health.sqlite').as_posix()}")
+    with engine.begin() as connection:
+        connection.execute(text("CREATE TABLE alembic_version (revision_id VARCHAR(32) NOT NULL)"))
+    client = TestClient(create_app(session_factory=sessionmaker(bind=engine)))
+    response = client.get("/health/ready")
+    engine.dispose()
+    assert response.status_code == 503
+    assert response.json() == {"status": "unavailable"}
