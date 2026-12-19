@@ -72,7 +72,7 @@ The implemented identity/security baseline includes:
 Before authentication, the login uses generic root presentation tokens, not the
 signed-in user's saved theme or the authenticated Banco palette. The
 [login contrast receipt](docs/10-spec-development/2026-12-11-login-input-contrast.md)
-records bounded synthetic evidence and the disposition of an intermittent test
+records the synthetic contrast results and an open intermittent browser-fixture
 failure; it is not an accessibility or release acceptance.
 
 The [execution state](docs/10-spec-development/execution-state.yaml),

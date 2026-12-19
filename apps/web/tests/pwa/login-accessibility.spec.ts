@@ -23,6 +23,26 @@ test('a page without its application stylesheet is named before any contrast is 
   )
 })
 
+test('a readable but empty application stylesheet is diagnosed before contrast measurement', async ({
+  context,
+}) => {
+  // Use an untracked page so the error can distinguish no observations from no listener.
+  const page = await context.newPage()
+  await page.route('**/assets/*.css', (route) =>
+    route.fulfill({ status: 200, contentType: 'text/css', body: '' }),
+  )
+  const [stylesheet] = await Promise.all([
+    page.waitForResponse((response) => response.request().resourceType() === 'stylesheet'),
+    page.goto('/'),
+  ])
+  expect(stylesheet.status()).toBe(200)
+  expect(await stylesheet.text()).toBe('')
+  await expect(page.getByLabel(labels[0]!, { exact: true })).toBeVisible()
+  await expect(appearance(page, labels[0]!)).rejects.toThrow(
+    /Application stylesheet not applied: .*"readable":true,"rules":0,"failedRequests":null/,
+  )
+})
+
 test('unfocused login input boundaries contrast with inside and outside surfaces', async ({
   page,
 }) => {

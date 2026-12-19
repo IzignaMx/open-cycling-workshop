@@ -5,12 +5,12 @@
 - Use the existing control-border token on the three pre-authentication inputs;
   the login uses generic root tokens, not a saved or authenticated Banco theme.
   The [synthetic receipt](docs/10-spec-development/2026-12-11-login-input-contrast.md)
-  records the contrast measurements, the green hosted head run, an earlier
-  intermittent failure that recurred under CPU load (two of 2400 runs, one
-  matching an unstyled page and one a failed connection to the fixture), its
-  recorded disposition and a browser-test check that names a missing application
-  stylesheet. Independent review of that disposition and the final-source hosted
-  checks remain open; no accessibility, pilot or release acceptance is implied.
+  records the contrast measurements and predecessor CI. A connection failure
+  recurred in the local fixture without an artificial CPU load; it remains
+  separate from the reproduced unstyled-page symptom. The test diagnoses an
+  unusable stylesheet without adding a retry or weakening contrast assertions.
+  Final-source review and hosted checks remain open; no accessibility, pilot or
+  release acceptance is implied.
 
 ## 2026-12-07 · Proposed catalog-command recovery boundary
 

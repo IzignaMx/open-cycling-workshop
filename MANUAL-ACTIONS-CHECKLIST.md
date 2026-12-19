@@ -2,13 +2,13 @@
 
 ## 2026-12-11 · Login input contrast
 
-- [ ] Complete independent review of the recorded disposition of the
-      intermittent `No opaque surrounding surface` failure, which recurred under
-      CPU load: the cause below the browser's connection error was not found and
-      a stylesheet check was added without a retry. Later green runs alone do
-      not resolve it.
-- [ ] Qualify the exact final candidate with hosted checks; the successful
-      `fc58b32` run predates the documentation changes. See the
+- [ ] Diagnose the intermittent connection failure in the local browser fixture.
+      It recurred without a CPU burner and before any contrast measurement; a
+      common cause with the unstyled-page symptom is not established. Keep both
+      failures visible and keep retries disabled.
+- [ ] Qualify the exact final candidate with independent review and hosted
+      checks. Earlier green heads do not qualify successor test or base changes.
+      See the
       [synthetic receipt](docs/10-spec-development/2026-12-11-login-input-contrast.md).
 - [ ] Retain separate accessibility, physical device, installation, recovery,
       pilot and release gates. This fixture is not acceptance for those gates.

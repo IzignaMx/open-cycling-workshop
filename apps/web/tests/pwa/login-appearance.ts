@@ -6,11 +6,9 @@ import { expect, type Page } from '@playwright/test'
 // WCAG conformance. Unsupported effects fail closed in appearance().
 export const labels = ['Organización', 'Usuario', 'Contraseña']
 
-// A page whose application stylesheet request failed still fires `load` and
-// renders unstyled, so every surface looks transparent and a contrast check
-// reports a missing surface instead of the failed request. appearance() names
-// that condition before it measures anything and lists the requests the browser
-// saw fail, which is a test-environment fault and not a contrast result.
+// The application can render without a usable stylesheet. Name that condition
+// before measuring contrast, and keep observed request errors separate from
+// the case where no request listener was installed.
 const failedRequests = new WeakMap<Page, { url: string; failure: string }[]>()
 
 export function trackFailedRequests(page: Page) {
@@ -45,7 +43,7 @@ async function assertApplicationStyled(page: Page) {
     throw new Error(
       `Application stylesheet not applied: ${JSON.stringify({
         ...state,
-        failedRequests: failedRequests.get(page) ?? [],
+        failedRequests: failedRequests.get(page) ?? null,
       })}`,
     )
 }
