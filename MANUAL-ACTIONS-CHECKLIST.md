@@ -6,10 +6,12 @@
       pre-upgrade backup and the cutover activation on synthetic data. See the
       [receipt](docs/10-spec-development/2026-12-19-upgrade-rollback-rehearsal.md).
 - [ ] Decide what `/health/ready` and `ocwpctl doctor` should report when the
-      schema revision is behind or ahead of the binary; today both report ready on
-      a restored 0004 database where every login returns 503.
-- [ ] Repeat the rehearsal on the Compose images, on Linux and macOS, with a `load`
-      dataset for lock times, and with the worker and a client queue.
+      schema revision is behind or ahead of the binary. In this rehearsal both
+      passed on the restored 0004 database, where the only login tried (the
+      administrator) returned 503.
+- [ ] Repeat the rehearsal on the Compose images, on Linux and macOS, with the
+      documented non-superuser database owner, a `load` dataset for lock times,
+      a worker and a client queue.
 - [ ] Exercise the current backup bundle tool (it needs `pg_dump` and `pg_restore`)
       on an older-schema database and record the refusal it gives.
 - [ ] Define which prior schema snapshots are supported, so the migration
