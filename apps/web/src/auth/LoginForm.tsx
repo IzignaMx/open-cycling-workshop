@@ -38,7 +38,7 @@ export function LoginForm({ busy, message, onLogin }: LoginFormProps) {
           onChange={(event: ChangeEvent<HTMLInputElement>) =>
             setOrganizationId(event.currentTarget.value)
           }
-          className="min-h-11 rounded-lg border border-[var(--ocwp-color-border)] bg-white px-3"
+          className="min-h-11 rounded-lg border border-[var(--ocwp-color-control-border)] bg-white px-3"
           autoComplete="organization"
         />
       </label>
@@ -50,7 +50,7 @@ export function LoginForm({ busy, message, onLogin }: LoginFormProps) {
           onChange={(event: ChangeEvent<HTMLInputElement>) =>
             setUsername(event.currentTarget.value)
           }
-          className="min-h-11 rounded-lg border border-[var(--ocwp-color-border)] bg-white px-3"
+          className="min-h-11 rounded-lg border border-[var(--ocwp-color-control-border)] bg-white px-3"
           autoComplete="username"
         />
       </label>
@@ -63,7 +63,7 @@ export function LoginForm({ busy, message, onLogin }: LoginFormProps) {
           onChange={(event: ChangeEvent<HTMLInputElement>) =>
             setPassword(event.currentTarget.value)
           }
-          className="min-h-11 rounded-lg border border-[var(--ocwp-color-border)] bg-white px-3"
+          className="min-h-11 rounded-lg border border-[var(--ocwp-color-control-border)] bg-white px-3"
           autoComplete="current-password"
         />
       </label>

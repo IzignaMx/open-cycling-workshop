@@ -1,5 +1,18 @@
 # Open Cycling Workshop Platform · Manual Actions & Blockers Checklist
 
+## 2026-12-11 · Login input contrast
+
+- [ ] Diagnose the intermittent connection failure in the local browser fixture.
+      It recurred without a CPU burner and before any contrast measurement; a
+      common cause with the unstyled-page symptom is not established. Keep both
+      failures visible and keep retries disabled.
+- [ ] Qualify the exact final candidate with independent review and hosted
+      checks. Earlier green heads do not qualify successor test or base changes.
+      See the
+      [synthetic receipt](docs/10-spec-development/2026-12-11-login-input-contrast.md).
+- [ ] Retain separate accessibility, physical device, installation, recovery,
+      pilot and release gates. This fixture is not acceptance for those gates.
+
 ## 2026-12-07 · PWA icons synthetic preflight
 
 - [x] Add locally served PWA manifest icons and exercise built precache, synthetic

@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
   testDir: './tests/pwa',
-  testMatch: 'preflight.spec.ts',
+  testMatch: ['preflight.spec.ts', 'login-accessibility.spec.ts'],
   outputDir: './test-results/pwa-preflight',
   retries: 0,
   workers: 1,
