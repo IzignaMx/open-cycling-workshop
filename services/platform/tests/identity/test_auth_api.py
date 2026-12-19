@@ -186,7 +186,7 @@ def _observable(response) -> tuple[int, dict[str, str], str]:
     headers = {
         name.lower(): value
         for name, value in response.headers.items()
-        if "request-id" not in name.lower() and name.lower() not in {"date", "server-timing"}
+        if "request-id" not in name.lower() and name.lower() != "date"
     }
     return response.status_code, headers, response.text
 
