@@ -35,3 +35,26 @@ if missing:
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_runtime_creates_the_login_decoy_hash_when_imported() -> None:
+    # The first login for a missing account after a restart must not pay for the decoy.
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(SOURCE)
+    env["OCWP_DATABASE_URL"] = "sqlite+pysqlite:///:memory:"
+    code = """
+from cycling_workshop import runtime  # noqa: F401
+from cycling_workshop.identity import security
+created = security._decoy_password_hash.cache_info().currsize
+if created != 1:
+    raise SystemExit('decoy hash not created at import: ' + str(created))
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        env=env,
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
