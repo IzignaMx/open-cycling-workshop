@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-19 · Login follow-ups (SEC-004)
+
+- Stop sending `Server-Timing` on responses under `/api/v1/auth/` (every other
+  route keeps it), and answer 422 instead of an unhandled 500 when a new
+  password cannot be encoded for hashing (creating a user, resetting or changing
+  a password). Narrow the wording of the login anti-enumeration receipt after its
+  delta review. The
+  [receipt](docs/10-spec-development/2026-12-19-login-followups.md) records the
+  evidence and the limits; it does not claim that the response time a caller can
+  measure from outside is equal across the causes.
+
 ## 2026-12-19 · Upgrade and rollback rehearsal (synthetic)
 
 - Record a synthetic upgrade from the historical V0.1 qualification schema
@@ -22,9 +33,9 @@
   account is verified against its own hash, and a stored value that Argon2 cannot
   use (not a hash, malformed or non-ASCII) costs a decoy verification. A password
   that cannot be encoded (a lone surrogate) is a plain mismatch that fails before
-  any hashing, equally fast for every cause. In-process medians on SQLite went from
-  47 ms for a wrong password against 3.5 to 4.5 ms for the other causes, to about
-  54 ms for all four. The
+  any hashing, in about the same time for every cause (within about 0.5 ms in
+  process). In-process medians on SQLite went from 47 ms for a wrong password
+  against 3.5 to 4.5 ms for the other causes, to about 54 ms for all four. The
   [receipt](docs/10-spec-development/2026-12-17-login-anti-enumeration.md) keeps
   rate limiting, the cost of unauthenticated attempts, hosted qualification and
   release gates open.

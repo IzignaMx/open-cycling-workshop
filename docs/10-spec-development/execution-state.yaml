@@ -2,6 +2,22 @@ schema: 1
 
 current_checkpoint: inventory_shop_workshop_plan_20261127
 
+login_followups_20261219:
+  status: partial
+  evidence: docs/10-spec-development/2026-12-19-login-followups.md
+  base: 0fdc0b12225a1ca95e739891dce916aa18c0f2e7
+  scope: Server_Timing_omitted_under_api_v1_auth_and_unencodable_new_password_answers_422_on_create_reset_change
+  server_timing: omitted_under_api_v1_auth_kept_on_other_routes_login_comparisons_no_longer_exclude_it
+  unencodable_new_password: 422_without_input_echo_or_side_effects_no_other_reachable_caller
+  new_tests: 4_RED_then_GREEN_6_mutations_each_killed_plus_positive_control
+  local_sqlite: 805_passed_184_skipped_zero_failed
+  local_postgresql_18_4: 957_passed_6_skipped_zero_failed
+  response_time_equality_from_outside: not_claimed_cheap_path_residual_and_lock_wait_candidate_open
+  hosted_candidate: pending
+  independent_review: pending
+  release: V0.1_partial
+  deployment: not_performed
+
 upgrade_rollback_rehearsal_20261219:
   status: partial
   evidence: docs/10-spec-development/2026-12-19-upgrade-rollback-rehearsal.md
@@ -36,8 +52,8 @@ login_anti_enumeration_20261217:
   timing_probe: in_process_sqlite_median_ratio_13_42_before_1_01_after_not_a_network_measurement
   unauthenticated_attempt_cost: one_argon2id_verification_each_org_row_lock_held_open_boundary
   rate_limiting_and_lockout: not_implemented
-  hosted_candidate: pending
-  independent_review: three_approve_with_nits_fourth_commit_tests_and_wording_only_not_independently_reviewed
+  hosted_candidate: 96d293f_12_of_12_passed_merged_as_0fdc0b1
+  independent_review: four_approve_with_nits_wording_corrections_in_login_followups_20261219
   release: V0.1_partial
   deployment: not_performed
 

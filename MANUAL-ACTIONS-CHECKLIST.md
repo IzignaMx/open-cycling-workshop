@@ -1,5 +1,21 @@
 # Open Cycling Workshop Platform · Manual Actions & Blockers Checklist
 
+## 2026-12-19 · Login follow-ups (SEC-004)
+
+- [x] Omit `Server-Timing` from responses under `/api/v1/auth/` and stop excluding
+      it from the login failure comparisons. See the
+      [receipt](docs/10-spec-development/2026-12-19-login-followups.md).
+- [x] Answer 422, not an unhandled error, when a new password cannot be encoded
+      for hashing (create user, reset password, change password).
+- [ ] Qualify the exact final candidate with hosted checks and independent review.
+- [ ] Measure or equalize what remains of the login response time as seen from
+      outside: the 0.2 to 0.5 ms cheap-path residual for an unknown organization
+      and a possible lock-wait difference on PostgreSQL. Neither was measured
+      across a network or under load.
+
+This is partial synthetic evidence, not a security audit, a release or a pilot
+acceptance.
+
 ## 2026-12-19 · Upgrade and rollback rehearsal (synthetic)
 
 - [x] Rehearse the 0004 to 0014 upgrade, the `downgrade` refusals, restoring the
@@ -26,12 +42,14 @@ pilot acceptance.
       login failures indistinguishable by status, body and verification work. RED,
       GREEN, SQLite and PostgreSQL 18.4 results are in the
       [receipt](docs/10-spec-development/2026-12-17-login-anti-enumeration.md).
-- [ ] Qualify the exact final candidate with hosted checks and independent review.
+- [x] Qualify the exact final candidate with hosted checks and independent review:
+      `96d293f` passed 12 of 12 hosted checks, four read-only reviews returned
+      approve with nits and no blocking finding, and it was merged as `0fdc0b1`.
 - [ ] Measure the login across a real network and under load, and decide how
       unauthenticated attempts are bounded: rate limiting or lockout, and verifying
-      the password outside the organization row lock. Every attempt with an
-      encodable password now costs one Argon2id verification, so this is more
-      pressing than before; none of it is implemented.
+      the password outside the organization row lock. Every attempt that passes
+      request validation with an encodable password now costs one Argon2id
+      verification, so this is more pressing than before; none of it is implemented.
 - [ ] Retain separate accessibility, physical device, installation, recovery, pilot
       and release gates. This change is not acceptance for any of them.
 
