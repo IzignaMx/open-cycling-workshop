@@ -6,6 +6,50 @@ import { expect, type Page } from '@playwright/test'
 // WCAG conformance. Unsupported effects fail closed in appearance().
 export const labels = ['Organización', 'Usuario', 'Contraseña']
 
+// A page whose application stylesheet request failed still fires `load` and
+// renders unstyled, so every surface looks transparent and a contrast check
+// reports a missing surface instead of the failed request. appearance() names
+// that condition before it measures anything and lists the requests the browser
+// saw fail, which is a test-environment fault and not a contrast result.
+const failedRequests = new WeakMap<Page, { url: string; failure: string }[]>()
+
+export function trackFailedRequests(page: Page) {
+  const failures: { url: string; failure: string }[] = []
+  failedRequests.set(page, failures)
+  page.on('requestfailed', (request) =>
+    failures.push({
+      url: new URL(request.url()).pathname,
+      failure: request.failure()?.errorText ?? 'unknown',
+    }),
+  )
+}
+
+async function assertApplicationStyled(page: Page) {
+  // Synthetic pages built with setContent() have no application root to check.
+  if ((await page.locator('#root').count()) === 0) return
+  const state = await page.evaluate(() => {
+    const sheet = [...document.styleSheets].find((candidate) =>
+      candidate.href?.includes('/assets/'),
+    )
+    let readable = true
+    let rules = 0
+    try {
+      rules = sheet?.cssRules.length ?? 0
+    } catch {
+      // The browser lists a stylesheet whose request failed but hides its rules.
+      readable = false
+    }
+    return { sheetFound: sheet !== undefined, readable, rules }
+  })
+  if (!state.sheetFound || !state.readable || state.rules === 0)
+    throw new Error(
+      `Application stylesheet not applied: ${JSON.stringify({
+        ...state,
+        failedRequests: failedRequests.get(page) ?? [],
+      })}`,
+    )
+}
+
 type RGB = [number, number, number]
 
 export function contrast(a: RGB, b: RGB) {
@@ -21,6 +65,7 @@ export function contrast(a: RGB, b: RGB) {
 }
 
 export async function appearance(page: Page, label: string) {
+  await assertApplicationStyled(page)
   const result = await page.getByLabel(label, { exact: true }).evaluate((element) => {
     type Color = [number, number, number, number]
     function color(value: string): Color {

@@ -6,7 +6,22 @@ import {
   assertBoundary,
   assertKeyboardFocus,
   assertPaintedKeyboardFocus,
+  trackFailedRequests,
 } from './login-appearance'
+
+test.beforeEach(({ page }) => {
+  trackFailedRequests(page)
+})
+
+test('a page without its application stylesheet is named before any contrast is measured', async ({
+  page,
+}) => {
+  await page.route('**/assets/*.css', (route) => route.abort('connectionreset'))
+  await page.goto('/')
+  await expect(appearance(page, labels[0]!)).rejects.toThrow(
+    /Application stylesheet not applied.*ERR_CONNECTION_RESET/,
+  )
+})
 
 test('unfocused login input boundaries contrast with inside and outside surfaces', async ({
   page,

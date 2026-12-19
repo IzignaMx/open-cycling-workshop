@@ -2,9 +2,11 @@
 
 ## 2026-12-11 · Login input contrast
 
-- [ ] Establish an evidence-backed disposition for the untraced local
-      `No opaque surrounding surface` failure and complete independent review;
-      later green runs alone do not resolve it.
+- [ ] Complete independent review of the recorded disposition of the
+      intermittent `No opaque surrounding surface` failure, which recurred under
+      CPU load: the cause below the browser's connection error was not found and
+      a stylesheet check was added without a retry. Later green runs alone do
+      not resolve it.
 - [ ] Qualify the exact final candidate with hosted checks; the successful
       `fc58b32` run predates the documentation changes. See the
       [synthetic receipt](docs/10-spec-development/2026-12-11-login-input-contrast.md).
