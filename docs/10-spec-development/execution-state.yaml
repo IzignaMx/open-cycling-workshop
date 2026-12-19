@@ -2,6 +2,28 @@ schema: 1
 
 current_checkpoint: inventory_shop_workshop_plan_20261127
 
+upgrade_rollback_rehearsal_20261219:
+  status: partial
+  evidence: docs/10-spec-development/2026-12-19-upgrade-rollback-rehearsal.md
+  base: 91effefcd6ab0bb9816fac9419d58f1c9bcc4ad4
+  scope: schema_0004_to_0014_synthetic_postgresql_18_4_windows_host_native_processes
+  upgrade: stepwise_and_single_invocation_passed_8_original_column_fingerprints_match
+  old_binary_customer_writes: observed_on_migrated_and_activated_copies_not_a_supported_rollback
+  downgrade: refused_forward_only_at_0014_schema_and_data_unchanged
+  restore_pre_upgrade_backup: old_api_login_and_reads_passed_writes_not_tested
+  new_api_on_restored_0004: readiness_200_doctor_ok_administrator_login_503_only_login_tried
+  execution_role: disposable_postgresql_superuser_non_superuser_owner_not_qualified
+  restore_owner_and_privileges: not_restored
+  open_finding: readiness_and_doctor_do_not_check_schema_revision_in_tested_build
+  compose_images: not_exercised
+  worker_and_client_queues: not_exercised
+  real_installation_and_load_dataset: not_performed
+  local_verification: local_verified_hosted_pending
+  hosted_candidate: pending
+  independent_review: corrective_delta_pending
+  release: V0.1_partial
+  deployment: not_performed
+
 login_anti_enumeration_20261217:
   status: partial
   evidence: docs/10-spec-development/2026-12-17-login-anti-enumeration.md
