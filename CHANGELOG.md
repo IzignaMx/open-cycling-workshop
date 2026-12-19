@@ -3,8 +3,8 @@
 ## 2026-12-19 · Readiness checks the schema revision
 
 - `/health/ready`, `ocwpctl doctor` and `ocwpctl status` now refuse a database
-  whose Alembic revision is behind the oldest one the build can serve (0014
-  today) and accept a newer one by policy. The public readiness answer is
+  whose Alembic revision is behind the revision the build was written against
+  (0014 today) and accept a newer one by policy. The public readiness answer is
   unchanged (503 `unavailable`); the reason is logged, and `doctor` reports
   `checks.schema`. This answers the finding of the upgrade and rollback
   rehearsal, where a restored 0004 database was reported ready although the

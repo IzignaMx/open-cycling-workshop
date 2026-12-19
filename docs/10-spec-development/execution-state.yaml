@@ -6,17 +6,19 @@ readiness_schema_revision_20261219:
   status: partial
   evidence: docs/10-spec-development/2026-12-19-readiness-schema-revision.md
   base: d6181fd30e4846ebb9a38612614205efd68bf0f5
+  updated_with_main: 0fdc0b12225a1ca95e739891dce916aa18c0f2e7
   follows: upgrade_rollback_rehearsal_20261219
   scope: health_ready_and_ocwpctl_doctor_and_status_check_the_schema_revision_behind_refused_newer_accepted_by_policy
-  new_tests: RED_then_GREEN_sqlite_and_postgresql_18_4_12_mutations_each_killed
-  local_sqlite: 790_passed_185_skipped_zero_failed
-  local_postgresql_18_4: 953_passed_6_skipped_zero_failed
-  rehearsal_scenario_rerun: restored_0004_ready_503_doctor_exit_1_administrator_login_503_migrated_0014_ready_200_doctor_ok
+  new_tests: RED_then_GREEN_sqlite_and_postgresql_18_4_28_mutations_27_killed_1_cosmetic_survivor
+  local_sqlite: 813_passed_186_skipped_zero_failed
+  local_postgresql_18_4: 974_passed_6_skipped_zero_failed
+  rehearsal_scenario_rerun: restored_0004_ready_503_doctor_exit_1_administrator_login_503_migrated_0014_ready_200_doctor_ok_repeated_on_the_final_tree
   newer_schema_acceptance: policy_not_a_compatibility_proof
   compose_health_check: not_exercised
+  readiness_read_failure_log: open_answers_503_without_a_record
   local_verification: local_verified_hosted_pending
   hosted_candidate: pending
-  independent_review: pending
+  independent_review: first_head_approve_with_nits_merge_and_follow_up_commits_not_independently_reviewed
   release: V0.1_partial
   deployment: not_performed
 

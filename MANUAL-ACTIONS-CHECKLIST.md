@@ -5,8 +5,12 @@
 - [x] Make `/health/ready`, `ocwpctl doctor` and `ocwpctl status` refuse a schema
       behind the build's minimum revision and accept a newer one by policy. RED,
       GREEN, mutation and PostgreSQL 18.4 results are in the
-      [receipt](docs/10-spec-development/2026-12-19-readiness-schema-revision.md).
+      [receipt](docs/10-spec-development/2026-12-19-readiness-schema-revision.md);
+      they are local evidence, and the hosted checks and the independent review
+      of the exact head are the next item.
 - [ ] Qualify the exact candidate with hosted checks and independent review.
+- [ ] Log the exception class when readiness cannot read the version table. It
+      answers 503 without a record, as every failure of the probe did before.
 - [ ] Exercise the Compose health check on a restored older-schema database; today
       it is inferred from the Compose file.
 - [ ] Decide whether a build should also refuse a schema ahead of a declared

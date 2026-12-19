@@ -31,7 +31,7 @@ def test_postgres_readiness_follows_the_schema_revision(administration_postgres)
     _set_revision(db, "0004")
     assert _ready(db) == 503
 
-    # A newer, expand-only schema keeps an older build ready.
+    # A newer recorded revision stays ready by policy, not as a compatibility proof.
     _set_revision(db, "9999")
     assert _ready(db) == 200
 
