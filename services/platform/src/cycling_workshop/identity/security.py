@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import cache
 from typing import Any
 from uuid import UUID
 
@@ -28,6 +30,22 @@ class PasswordService:
             return self._hasher.verify(encoded, password)
         except (VerificationError, InvalidHashError):
             return False
+
+    def decoy_hash(self) -> str:
+        """Hash to verify against when there is no usable account to verify.
+
+        A caller must not be able to tell a missing account from a wrong password
+        by how long the answer takes, so the missing case pays for one Argon2id
+        verification as well. The result is never a credential of any account.
+        """
+        return _decoy_password_hash()
+
+
+@cache
+def _decoy_password_hash() -> str:
+    # A random throwaway password hashed once per process with the same defaults
+    # as enrolled accounts, so both verifications cost the same.
+    return PasswordService().hash(secrets.token_urlsafe(32))
 
 
 @dataclass(frozen=True, slots=True)

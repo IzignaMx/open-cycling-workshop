@@ -160,3 +160,96 @@ def test_persisted_capability_revocation_takes_effect_before_token_expiry() -> N
     )
     assert response.status_code == 403
     assert response.json()["detail"] == "capability denied"
+
+
+LOGIN_PATH = "/api/v1/auth/login"
+CORRECT_PASSWORD = "correct horse battery staple"
+
+
+def _login(
+    client: TestClient,
+    *,
+    organization_id: str = "org-1",
+    username: str = "admin",
+    password: str = CORRECT_PASSWORD,
+):
+    return client.post(
+        LOGIN_PATH,
+        json={"organization_id": organization_id, "username": username, "password": password},
+    )
+
+
+def _observable(response) -> tuple[int, dict[str, str], str]:
+    """Everything a caller can see, minus values that are unique to each request."""
+    headers = {
+        name.lower(): value
+        for name, value in response.headers.items()
+        if "request-id" not in name.lower() and name.lower() not in {"date", "server-timing"}
+    }
+    return response.status_code, headers, response.text
+
+
+def test_login_failures_are_indistinguishable_for_every_cause() -> None:
+    # Phase 3 threat model section 7 and SEC-004: login must not reveal which of
+    # the organization, the account or the password was wrong.
+    active = build_client()
+    inactive = build_client(active=False)
+    observed = {
+        "wrong password": _observable(_login(active, password="definitely wrong password")),
+        "unknown username": _observable(_login(active, username="nobody")),
+        "unknown organization": _observable(_login(active, organization_id="org-missing")),
+        "inactive account": _observable(_login(inactive)),
+    }
+
+    assert observed["wrong password"][0] == 401
+    assert observed["wrong password"][2] == '{"detail":"invalid credentials"}'
+    assert len({repr(value) for value in observed.values()}) == 1, observed
+
+
+def test_login_spends_one_password_verification_on_every_path(monkeypatch) -> None:
+    # Skipping the Argon2id work for a missing or inactive account would let a
+    # caller tell accounts apart by response time, so every path pays it once.
+    calls: list[str] = []
+    real_verify = PasswordService.verify
+
+    def counting_verify(self: PasswordService, encoded: str, password: str) -> bool:
+        calls.append(encoded)
+        return real_verify(self, encoded, password)
+
+    monkeypatch.setattr(PasswordService, "verify", counting_verify)
+    active = build_client()
+    inactive = build_client(active=False)
+    cases = {
+        "success": (active, {}, 200),
+        "wrong password": (active, {"password": "definitely wrong password"}, 401),
+        "unknown username": (active, {"username": "nobody"}, 401),
+        "unknown organization": (active, {"organization_id": "org-missing"}, 401),
+        "inactive account": (inactive, {}, 401),
+    }
+    for name, (client, overrides, expected) in cases.items():
+        calls.clear()
+        response = _login(client, **overrides)
+        assert response.status_code == expected, name
+        assert len(calls) == 1, name
+
+
+def test_login_for_a_missing_account_verifies_against_a_hash_with_real_account_cost(
+    monkeypatch,
+) -> None:
+    seen: list[str] = []
+    real_verify = PasswordService.verify
+
+    def recording_verify(self: PasswordService, encoded: str, password: str) -> bool:
+        seen.append(encoded)
+        return real_verify(self, encoded, password)
+
+    monkeypatch.setattr(PasswordService, "verify", recording_verify)
+    real_hash = PasswordService().hash("another sufficiently long password")
+
+    for overrides in ({"username": "nobody"}, {"organization_id": "org-missing"}):
+        seen.clear()
+        assert _login(build_client(), **overrides).status_code == 401
+        assert len(seen) == 1
+        # Same algorithm, version and memory/time/parallelism as an enrolled account.
+        assert seen[0].split("$")[1:4] == real_hash.split("$")[1:4]
+        assert seen[0] != real_hash

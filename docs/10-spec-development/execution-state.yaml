@@ -2,6 +2,22 @@ schema: 1
 
 current_checkpoint: inventory_shop_workshop_plan_20261127
 
+login_anti_enumeration_20261217:
+  status: partial
+  evidence: docs/10-spec-development/2026-12-17-login-anti-enumeration.md
+  base: 91effefcd6ab0bb9816fac9419d58f1c9bcc4ad4
+  scope: POST_auth_login_only_unknown_org_unknown_account_inactive_account_wrong_password
+  requirements: SEC-004_and_threat_model_section_7
+  new_tests: 3_RED_then_GREEN_sqlite
+  local_sqlite: 772_passed_183_skipped_zero_failed
+  local_postgresql_18_4: 940_passed_6_skipped_zero_failed
+  timing_probe: in_process_sqlite_median_ratio_13_42_before_1_01_after_not_a_network_measurement
+  rate_limiting_and_lockout: not_implemented
+  hosted_candidate: pending
+  independent_review: pending
+  release: V0.1_partial
+  deployment: not_performed
+
 catalog_command_recovery_proposal_20261207:
   status: proposed_not_accepted
   evidence: docs/02-technical-architecture/2026-12-07-proposed-catalog-command-receipts.md
@@ -110,6 +126,7 @@ inventory_shop_workshop_plan_20261127:
   coverage: FR_INV_001_012_R03_17_R04_14_four_business_profiles
   scope: planning_refinement_with_structural_acceptance_guards_no_runtime_API_migration_change
   planning_tests: 13_RED_then_13_GREEN
+  login_anti_enumeration_receipt: login_anti_enumeration_20261217
   repository_contracts: 241_passed_verifier_OK
   local_docker_qualification_receipt: local_docker_qualification_20261202
   physical_stock: not_verified_synthetic_evidence_only

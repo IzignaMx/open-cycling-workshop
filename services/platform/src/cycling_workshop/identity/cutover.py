@@ -37,14 +37,18 @@ def validate_compatibility(organization: OrganizationRecord | None) -> Organizat
     return organization
 
 
-def lock_compatibility(session: Session, organization_id: str) -> OrganizationRecord:
-    organization = session.scalar(
+def lock_organization(session: Session, organization_id: str) -> OrganizationRecord | None:
+    """Lock the organization row; None when the identifier names no organization."""
+    return session.scalar(
         select(OrganizationRecord)
         .where(OrganizationRecord.id == organization_id)
         .with_for_update()
         .execution_options(populate_existing=True)
     )
-    return validate_compatibility(organization)
+
+
+def lock_compatibility(session: Session, organization_id: str) -> OrganizationRecord:
+    return validate_compatibility(lock_organization(session, organization_id))
 
 
 def validate_incarnation(organization: OrganizationRecord, principal: Principal) -> None:
