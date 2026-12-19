@@ -696,6 +696,55 @@ def test_invalid_credentials_are_never_echoed_or_logged(
     assert '"input"' not in response.text
 
 
+@pytest.mark.parametrize(
+    "path,password_key,base",
+    [
+        (
+            ADMIN,
+            "password",
+            {"username": "new", "display_name": "New", "role": "Viewer", "location_id": "loc-a"},
+        ),
+        (f"{ADMIN}/admin/reset-password", "new_password", {"expected_version": 1}),
+        ("/api/v1/auth/change-password", "new_password", {"current_password": PASSWORD}),
+    ],
+)
+def test_new_password_that_cannot_be_encoded_is_a_validation_error(
+    db: Fixture, caplog: pytest.LogCaptureFixture, path: str, password_key: str, base: dict
+):
+    import logging
+
+    headers = {**db.headers(), "Content-Type": "application/json"}
+    # json.dumps writes the lone surrogate as an ASCII escape, which the client can send; the
+    # server decodes it back into text that UTF-8 cannot encode and Argon2 cannot hash.
+    body = json.dumps({**base, password_key: "\ud800CREDENTIAL_SENTINEL"})
+
+    response = db.client.post(path, headers=headers, content=body)
+
+    assert response.status_code == 422, response.text
+    assert "CREDENTIAL_SENTINEL" not in response.text + caplog.text
+    assert '"input"' not in response.text
+    assert all(record.levelno < logging.ERROR for record in caplog.records)
+    # Nothing changed: no account was created and the original password still signs in.
+    with db.factory() as session:
+        assert session.scalar(select(UserRecord).where(UserRecord.username == "new")) is None
+    assert db.headers()
+
+
+def test_valid_unicode_new_password_is_still_accepted(db: Fixture):
+    # Only text that UTF-8 cannot encode is rejected; accents and characters outside the Basic
+    # Multilingual Plane are ordinary passwords.
+    password = "contraseña-válida-\U0001f6b2-123"
+
+    response = db.create(password=password)
+
+    assert response.status_code == 201, response.text
+    login = db.client.post(
+        "/api/v1/auth/login",
+        json={"organization_id": "org-a", "username": "mechanic", "password": password},
+    )
+    assert login.status_code == 200, login.text
+
+
 def test_too_short_new_password_is_redacted(db: Fixture, caplog: pytest.LogCaptureFixture):
     result = db.create(password="secretshort")
     assert result.status_code == 422
