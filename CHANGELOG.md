@@ -4,12 +4,15 @@
 
 - Make every failed `POST /api/v1/auth/login` look alike: an unknown organization
   now answers 401 `invalid credentials` instead of 503 `compatibility_state_invalid`,
-  and a missing or inactive account is verified against a per-process decoy
-  Argon2id hash so each attempt costs one verification. In-process medians on
-  SQLite went from 47 ms for a wrong password against 3.5 to 4.5 ms for the other
-  causes, to about 54 ms for all four. The
+  and each attempt costs one Argon2id verification, against a per-process decoy
+  hash when the account does not exist (an inactive account is verified against its
+  own hash, an unparsable stored hash costs a decoy verification and an unencodable
+  password is a plain mismatch). In-process medians on SQLite went from 47 ms for a
+  wrong password against 3.5 to 4.5 ms for the other causes, to about 54 ms for all
+  four. The
   [receipt](docs/10-spec-development/2026-12-17-login-anti-enumeration.md) keeps
-  rate limiting, lockout, hosted qualification and release gates open.
+  rate limiting, the cost of unauthenticated attempts, hosted qualification and
+  release gates open.
 
 ## 2026-12-07 · Proposed catalog-command recovery boundary
 

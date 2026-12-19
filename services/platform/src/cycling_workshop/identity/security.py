@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import secrets
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import cache
@@ -18,7 +19,7 @@ from cycling_workshop.shared.ids import new_id
 
 class PasswordService:
     def __init__(self) -> None:
-        self._hasher = PasswordHasher()
+        self._hasher = _new_hasher()
 
     def hash(self, password: str) -> str:
         if len(password) < 12:
@@ -28,7 +29,14 @@ class PasswordService:
     def verify(self, encoded: str, password: str) -> bool:
         try:
             return self._hasher.verify(encoded, password)
-        except (VerificationError, InvalidHashError):
+        except InvalidHashError:
+            # A stored value that is not an Argon2 hash (a legacy or corrupt row)
+            # must not answer faster than a real one, so it costs one verification.
+            with suppress(VerificationError, UnicodeEncodeError):
+                self._hasher.verify(self.decoy_hash(), password)
+            return False
+        except (VerificationError, UnicodeEncodeError):
+            # A lone surrogate cannot be encoded, so it can match no stored hash.
             return False
 
     def decoy_hash(self) -> str:
@@ -41,11 +49,16 @@ class PasswordService:
         return _decoy_password_hash()
 
 
+def _new_hasher() -> PasswordHasher:
+    return PasswordHasher()
+
+
 @cache
 def _decoy_password_hash() -> str:
-    # A random throwaway password hashed once per process with the same defaults
-    # as enrolled accounts, so both verifications cost the same.
-    return PasswordService().hash(secrets.token_urlsafe(32))
+    # A random throwaway password hashed once per process by a hasher built the
+    # same way as the enrolled accounts' hasher, so both verifications cost the
+    # same. It does not go through PasswordService.hash, which a test may stub.
+    return _new_hasher().hash(secrets.token_urlsafe(32))
 
 
 @dataclass(frozen=True, slots=True)

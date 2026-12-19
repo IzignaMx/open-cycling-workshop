@@ -7,8 +7,11 @@
       GREEN, SQLite and PostgreSQL 18.4 results are in the
       [receipt](docs/10-spec-development/2026-12-17-login-anti-enumeration.md).
 - [ ] Qualify the exact final candidate with hosted checks and independent review.
-- [ ] Measure the login across a real network and under load, and decide on rate
-      limiting or lockout against credential stuffing; neither is implemented.
+- [ ] Measure the login across a real network and under load, and decide how
+      unauthenticated attempts are bounded: rate limiting or lockout, and verifying
+      the password outside the organization row lock. Every attempt now costs one
+      Argon2id verification, so this is more pressing than before; none of it is
+      implemented.
 - [ ] Retain separate accessibility, physical device, installation, recovery, pilot
       and release gates. This change is not acceptance for any of them.
 

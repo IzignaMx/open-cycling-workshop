@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from argon2 import PasswordHasher
 from cycling_workshop.app import create_app
 from cycling_workshop.db.base import Base
 from cycling_workshop.identity.models import UserRecord
@@ -253,3 +254,85 @@ def test_login_for_a_missing_account_verifies_against_a_hash_with_real_account_c
         # Same algorithm, version and memory/time/parallelism as an enrolled account.
         assert seen[0].split("$")[1:4] == real_hash.split("$")[1:4]
         assert seen[0] != real_hash
+
+
+def test_decoy_hash_is_stable_within_the_process_and_is_an_argon2id_hash() -> None:
+    first = PasswordService().decoy_hash()
+
+    assert first == PasswordService().decoy_hash()
+    assert first.startswith("$argon2id$")
+
+
+def test_login_with_an_unencodable_password_fails_like_any_other_wrong_password() -> None:
+    # A lone surrogate is valid JSON but cannot be encoded for hashing. It must be
+    # a plain 401 for every cause, not a 500 that also writes an error log line.
+    raw = '{"organization_id":"%s","username":"%s","password":"\\ud800 long enough password"}'
+    active = build_client()
+    inactive = build_client(active=False)
+    observed = {}
+    for name, (client, organization_id, username) in {
+        "existing account": (active, "org-1", "admin"),
+        "unknown username": (active, "org-1", "nobody"),
+        "unknown organization": (active, "org-missing", "admin"),
+        "inactive account": (inactive, "org-1", "admin"),
+    }.items():
+        response = client.post(
+            LOGIN_PATH,
+            content=raw % (organization_id, username),
+            headers={"content-type": "application/json"},
+        )
+        observed[name] = _observable(response)
+
+    assert observed["existing account"][0] == 401
+    assert observed["existing account"][2] == '{"detail":"invalid credentials"}'
+    assert len({repr(value) for value in observed.values()}) == 1, observed
+
+
+def test_login_against_a_stored_value_that_is_not_an_argon2_hash_still_costs_a_verification(
+    monkeypatch,
+) -> None:
+    client = build_client()
+    with client.app.state.session_factory.begin() as session:
+        account = session.get(UserRecord, "user-1")
+        assert account is not None
+        account.password_hash = "not-an-argon2-hash"
+    real_verify = PasswordHasher.verify
+    verified: list[str] = []
+
+    def recording_verify(self: PasswordHasher, encoded: str, password: str) -> bool:
+        verified.append(encoded)
+        return real_verify(self, encoded, password)
+
+    monkeypatch.setattr(PasswordHasher, "verify", recording_verify)
+
+    assert _login(client).status_code == 401
+    # The unparsable stored value is refused, then the decoy is verified in its place.
+    assert verified[0] == "not-an-argon2-hash"
+    assert len(verified) == 2
+    assert verified[1].startswith("$argon2id$")
+
+
+def test_login_fails_closed_before_any_password_work_when_compatibility_is_refused(
+    monkeypatch,
+) -> None:
+    from cycling_workshop.api.errors import ApiError
+    from cycling_workshop.identity import router
+
+    def refuse(_organization):
+        raise ApiError(503, "compatibility_state_invalid", "compatibility state unavailable")
+
+    monkeypatch.setattr(router, "validate_compatibility", refuse)
+    verified: list[str] = []
+    real_verify = PasswordService.verify
+
+    def recording_verify(self: PasswordService, encoded: str, password: str) -> bool:
+        verified.append(encoded)
+        return real_verify(self, encoded, password)
+
+    monkeypatch.setattr(PasswordService, "verify", recording_verify)
+
+    response = _login(build_client())
+
+    assert response.status_code == 503
+    assert "access_token" not in response.text
+    assert verified == []

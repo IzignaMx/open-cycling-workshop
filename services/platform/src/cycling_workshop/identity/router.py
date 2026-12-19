@@ -12,7 +12,7 @@ from cycling_workshop.identity.administration import AdministrationService
 from cycling_workshop.identity.cutover import (
     WriteAdmission,
     commit_admitted,
-    lock_organization,
+    lock_organization_if_present,
     validate_compatibility,
     validate_incarnation,
     write_admission,
@@ -33,7 +33,7 @@ def login(
     request: Request,
     session: Annotated[Session, Depends(get_session)],
 ) -> LoginResponse:
-    organization = lock_organization(session, payload.organization_id)
+    organization = lock_organization_if_present(session, payload.organization_id)
     account = None
     if organization is not None:
         validate_compatibility(organization)
