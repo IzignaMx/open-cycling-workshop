@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Annotated, Literal, Self
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -18,6 +19,17 @@ from cycling_workshop.identity.roles import CAPABILITIES, LEGACY_ROLE_BUNDLES
 
 NON_NUL_PATTERN = r"^[^\x00]*$"
 
+
+def _encodable_password(value: SecretStr) -> SecretStr:
+    # A lone surrogate survives JSON decoding but cannot be encoded for hashing; reject it as a
+    # validation error instead of letting the hash step fail with a server error.
+    try:
+        value.get_secret_value().encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError("password must be valid text") from None
+    return value
+
+
 Name = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=200, pattern=NON_NUL_PATTERN),
@@ -27,7 +39,9 @@ Username = Annotated[
     StringConstraints(strip_whitespace=True, min_length=1, max_length=160, pattern=NON_NUL_PATTERN),
 ]
 ScopeId = Annotated[str, StringConstraints(min_length=1, max_length=36, pattern=NON_NUL_PATTERN)]
-NewPassword = Annotated[SecretStr, Field(min_length=12, max_length=1024)]
+NewPassword = Annotated[
+    SecretStr, Field(min_length=12, max_length=1024), AfterValidator(_encodable_password)
+]
 Version = Annotated[int, Field(strict=True, ge=1)]
 
 
