@@ -126,6 +126,36 @@ la conexión y quitar esos overrides del entorno. El timeout de conexión debe s
 segundos. Los subprocesos reciben credenciales por el entorno, no por argv;
 administradores del host todavía pueden inspeccionar procesos, secretos y backups.
 
+## Respaldo de una base con esquema anterior a esta release
+
+En el ensayo con una base sintética `0004`, `backup` de PostgreSQL creó una generación
+cuyo manifiesto registra esa revisión y `verify` comprobó su integridad. El `restore`
+de la misma versión rechazó el bundle por no coincidir las revisiones Alembic; el
+código comprueba esa condición antes de conectarse al destino. También exige la misma
+versión de paquete que la herramienta y el mismo major de PostgreSQL entre origen y
+destino. Aunque el mensaje sugiere usar una release compatible, no se identificó ni se
+probó una herramienta de restauración compatible con ese bundle `0004`. No dependas de
+él como único respaldo antes de migrar sin haber ensayado su recuperación en un destino
+nuevo y aislado.
+
+El respaldo de branding (`scripts.database.branding_bundle backup`) también falló en
+`0004`, con `backup failed; incomplete generation must not be used`. Según el código,
+consulta columnas y una tabla que esa base aún no tiene (migraciones 0010 y 0011); el
+mensaje no identifica la consulta que falló. Dejó un directorio de generación sin
+`branding-manifest.json` que `verify` rechazó (`manifest is missing or unsafe`): no lo
+conserves como respaldo.
+
+En el control con esquema `0014`, el bundle de PostgreSQL completó respaldo,
+verificación y restauración en el mismo entorno. El de branding completó respaldo y
+verificación; no se ensayó su restauración. Véase el
+[recibo](../10-spec-development/2026-12-20-compose-recovery-exercise.md).
+
+El ensayo del 2026-12-19 recuperó en una base vacía un volcado de `pg_dump` en formato
+custom de una base `0004` con `pg_restore --exit-on-error --single-transaction --no-owner --no-privileges`.
+Ese ensayo no restauró propietarios ni privilegios, y no probó el mismo procedimiento
+con el `database.dump` de un bundle. Qué instantáneas de esquema anteriores están
+soportadas queda abierto.
+
 ## Ensayo en una base realmente nueva
 
 **Nunca apuntar restore a la base activa.** No hay opción de sobrescritura,
