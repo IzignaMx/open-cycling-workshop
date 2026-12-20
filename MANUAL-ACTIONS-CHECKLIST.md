@@ -2,8 +2,8 @@
 
 ## 2026-12-20 · Review follow-ups (readiness and login)
 
-- [x] Log the exception class when readiness cannot run its checks (the database
-      is unreachable or the version table cannot be read). See the
+- [x] Log the exception class when the readiness probe raises (for example the
+      database is unreachable or the version table cannot be read). See the
       [receipt](docs/10-spec-development/2026-12-20-review-followups-150-151.md).
 - [x] Pin the `Server-Timing` path-prefix boundary, the status of each
       authentication response and the 401 for a current password that cannot
@@ -22,8 +22,10 @@ pilot acceptance.
       for hashing (create user, reset password, change password).
 - [x] Qualify the exact final candidate with hosted checks and independent review:
       `9cf80fe` passed 12 of 12 hosted checks, an independent review returned
-      approve with nits and no blocking finding (an earlier review of `efcd801`
-      did not complete and is not counted), and it was merged as `83cb597`.
+      approve with nits and no blocking finding (focused SQLite checks, no
+      PostgreSQL, recorded in the pull request description; an earlier review of
+      `efcd801` did not complete and is not counted), and it was merged as
+      `83cb597`.
 - [ ] Measure or equalize what remains of the login response time as seen from
       outside: the 0.2 to 0.5 ms cheap-path residual for an unknown organization
       and a possible lock-wait difference on PostgreSQL. Neither was measured
@@ -42,8 +44,9 @@ acceptance.
       exact head are recorded in the next item.
 - [x] Qualify the exact candidate with hosted checks and independent review:
       `6b8e942` passed 12 of 12 hosted checks, an independent delta review
-      returned approve with nits and no blocking finding, and it was merged as
-      `357770f`.
+      returned approve with nits and no blocking finding (focused SQLite checks,
+      no PostgreSQL, recorded in the pull request description), and it was merged
+      as `357770f`.
 - [x] Log the exception class when readiness cannot read the version table. See
       the review follow-ups above.
 - [ ] Exercise the Compose health check on a restored older-schema database; today

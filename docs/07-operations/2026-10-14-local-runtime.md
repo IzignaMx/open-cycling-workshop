@@ -135,11 +135,12 @@ Readiness is HTTP 200 with `status: ready`, `environment: production`. Readiness
 and `ocwpctl doctor` (`checks.schema`) also require the database's Alembic revision
 to be at least the one this build needs: an older snapshot restored under a newer
 build answers 503 until it is migrated, and the API log names the revision found.
-When readiness cannot run its checks at all (the database is unreachable or its
+When the readiness probe raises (for example the database is unreachable or its
 version table cannot be read) it also answers 503, and the log names only the
-exception class, for example `readiness failed: OperationalError`; `ocwpctl doctor`
-reports the same class under `checks.database`. A database at a newer revision is
-also reported ready; the check does not establish that this build works against it.
+exception class, for example `readiness failed: OperationalError`. `ocwpctl doctor`
+reports `error:<class>` under `checks.database` when its own connection fails. A
+database at a newer revision is also reported ready; the check does not establish
+that this build works against it.
 If migration fails, API and worker must stay stopped; inspect the error and resolve
 it without bypassing the gate. Do not delete a volume to make startup succeed.
 
