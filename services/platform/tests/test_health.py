@@ -31,7 +31,11 @@ class _ProbeFailure(Exception):
 
 
 def _failing_factory() -> NoReturn:
-    raise _ProbeFailure("connection detail marker")
+    raise _ProbeFailure("connection detail marker") from OSError("cause marker")
+
+
+# Every attribute a record has before anyone adds fields; formatting adds these two.
+_STANDARD_RECORD_ATTRIBUTES = set(vars(logging.makeLogRecord({}))) | {"message", "asctime"}
 
 
 def _app_warnings(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
@@ -203,6 +207,9 @@ def test_readiness_logs_the_exception_class_when_the_probe_cannot_run(
     assert [record.getMessage() for record in records] == [f"readiness failed: {class_name}"]
     assert records[0].levelno == logging.WARNING
     assert records[0].exc_info is None
+    assert records[0].stack_info is None
+    # Only the standard attributes: an extra field could carry the driver message or its cause.
+    assert set(vars(records[0])) <= _STANDARD_RECORD_ATTRIBUTES
     assert detail not in caplog.text
 
 
@@ -226,4 +233,16 @@ def test_readiness_logs_nothing_when_the_schema_can_serve_this_build(
         response = client.get("/health/ready")
     engine.dispose()
     assert response.status_code == 200
+    assert _app_warnings(caplog) == []
+
+
+def test_readiness_logs_nothing_without_a_database_session_factory(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # An app built without a session factory (tests and tools) has no probe to fail.
+    monkeypatch.setattr(logging.getLogger("cycling_workshop.app"), "disabled", False)
+    client = TestClient(create_app())
+    with caplog.at_level(logging.WARNING):
+        response = client.get("/health/ready")
+    assert response.status_code == 503
     assert _app_warnings(caplog) == []
