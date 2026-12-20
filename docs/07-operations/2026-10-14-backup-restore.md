@@ -128,28 +128,33 @@ administradores del host todavía pueden inspeccionar procesos, secretos y backu
 
 ## Respaldo de una base con esquema anterior a esta release
 
-`backup` y `verify` no rechazan una base cuyo esquema es anterior al de esta release
-(por ejemplo `0004`): generan una generación verificable cuyo manifiesto registra esa
-revisión. `restore` de esta misma release la rechaza porque las revisiones Alembic no
-coinciden (por el código, antes de conectarse al destino): `backup schema does not match
-this release; use its matching recovery release`. Recupérala con la release cuyas
-revisiones coinciden; la herramienta de esta release no es esa vía.
+En el ensayo con una base sintética `0004`, `backup` de PostgreSQL creó una generación
+cuyo manifiesto registra esa revisión y `verify` comprobó su integridad. El `restore`
+de la misma versión rechazó el bundle por no coincidir las revisiones Alembic; el
+código comprueba esa condición antes de conectarse al destino. También exige la misma
+versión de paquete que la herramienta y el mismo major de PostgreSQL entre origen y
+destino. Aunque el mensaje sugiere usar una release compatible, no se identificó ni se
+probó una herramienta de restauración compatible con ese bundle `0004`. No dependas de
+él como único respaldo antes de migrar sin haber ensayado su recuperación en un destino
+nuevo y aislado.
 
-El respaldo de branding (`scripts.database.branding_bundle backup`) falla sobre un
-esquema anterior con `backup failed; incomplete generation must not be used`. Por la
-lectura del código, consulta columnas y una tabla que esa base aún no tiene (migraciones
-0010 y 0011); el mensaje no lo dice. Deja un directorio de generación sin
-`branding-manifest.json` que `verify` rechaza (`manifest is missing or unsafe`): no lo
+El respaldo de branding (`scripts.database.branding_bundle backup`) también falló en
+`0004`, con `backup failed; incomplete generation must not be used`. Según el código,
+consulta columnas y una tabla que esa base aún no tiene (migraciones 0010 y 0011); el
+mensaje no identifica la consulta que falló. Dejó un directorio de generación sin
+`branding-manifest.json` que `verify` rechazó (`manifest is missing or unsafe`): no lo
 conserves como respaldo.
 
-Ambos comportamientos se observaron sobre una base sintética `0004` con las imágenes de
-Compose, y el control en `0014` completó respaldo, verificación y restauración en el mismo
-entorno ([recibo](../10-spec-development/2026-12-20-compose-recovery-exercise.md)). El
-ensayo del 2026-12-19 recuperó un volcado `pg_dump` en formato custom de una base `0004`
-con `pg_restore --exit-on-error --single-transaction --no-owner --no-privileges` en una
-base vacía. Eso restaura datos, no propietarios ni privilegios, y no es un procedimiento
-calificado por esta herramienta: no se probó con el `database.dump` de una generación.
-Qué instantáneas de esquema anteriores están soportadas queda abierto.
+En el control con esquema `0014`, el bundle de PostgreSQL completó respaldo,
+verificación y restauración en el mismo entorno. El de branding completó respaldo y
+verificación; no se ensayó su restauración. Véase el
+[recibo](../10-spec-development/2026-12-20-compose-recovery-exercise.md).
+
+El ensayo del 2026-12-19 recuperó en una base vacía un volcado de `pg_dump` en formato
+custom de una base `0004` con `pg_restore --exit-on-error --single-transaction --no-owner --no-privileges`.
+Ese ensayo no restauró propietarios ni privilegios, y no probó el mismo procedimiento
+con el `database.dump` de un bundle. Qué instantáneas de esquema anteriores están
+soportadas queda abierto.
 
 ## Ensayo en una base realmente nueva
 

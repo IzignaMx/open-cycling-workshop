@@ -9,9 +9,12 @@
       without a restart. With PostgreSQL stopped the log named only the exception
       class. See the
       [receipt](docs/10-spec-development/2026-12-20-compose-recovery-exercise.md).
-- [x] Exercise the backup bundle tools on an older-schema database and record what
-      they give. This release takes and verifies a 0004 backup but refuses to restore
-      it, and the branding bundle refuses a 0004 database with a generic message.
+- [x] Exercise the backup bundle tools on an older-schema database. The PostgreSQL
+      tool took and verified a 0004 bundle but refused to restore it. The branding
+      tool refused the 0004 backup; on 0014 it backed up and verified, but was not
+      tested for restore.
+- [ ] Establish a compatible recovery path before relying on a 0004 bundle. The
+      verified bare-dump rehearsal is not evidence that this bundle can be restored.
 - [ ] Qualify the exact final candidate of this change with hosted checks and
       independent review.
 - [ ] Exercise `edge` waiting on a healthy API, the `unhealthy` state after the
