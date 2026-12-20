@@ -13,6 +13,7 @@ from cycling_workshop.quotes.logging import install_quote_access_filter
 from fastapi import FastAPI, Request
 
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
+_NO_SERVER_TIMING_PREFIXES = ("/api/v1/auth/",)
 
 
 class JsonFormatter(logging.Formatter):
@@ -60,5 +61,10 @@ def install_request_context(app: FastAPI) -> None:
         finally:
             request_id_var.reset(token)
         response.headers["X-Request-ID"] = request_id
-        response.headers["Server-Timing"] = f"app;dur={(time.perf_counter() - started) * 1000:.2f}"
+        # The duration is reported at 0.01 ms resolution. On authentication routes it would let
+        # a caller remove network jitter when comparing the causes of a failed login (SEC-004).
+        if not request.url.path.startswith(_NO_SERVER_TIMING_PREFIXES):
+            response.headers["Server-Timing"] = (
+                f"app;dur={(time.perf_counter() - started) * 1000:.2f}"
+            )
         return response

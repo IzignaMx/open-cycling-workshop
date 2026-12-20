@@ -186,7 +186,7 @@ def _observable(response) -> tuple[int, dict[str, str], str]:
     headers = {
         name.lower(): value
         for name, value in response.headers.items()
-        if "request-id" not in name.lower() and name.lower() not in {"date", "server-timing"}
+        if "request-id" not in name.lower() and name.lower() != "date"
     }
     return response.status_code, headers, response.text
 
@@ -374,7 +374,7 @@ def test_login_with_an_unencodable_password_hashes_nothing_for_every_cause(monke
     # An unencodable password must fail before any hashing in the account step and in
     # the decoy step alike, so every cause makes the same two refused calls and none
     # pays for a verification. A decoy step that verified another password would
-    # charge a full verification here and make this path slower than the rest.
+    # charge a full verification here, so unencodable attempts would stop being cheap.
     raw = '{"organization_id":"%s","username":"%s","password":"\\ud800 long enough password"}'
     real_verify = PasswordHasher.verify
     outcomes: list[str] = []
