@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-20 · Review follow-ups (readiness and login)
+
+- `/health/ready` now logs `readiness failed: <exception class>` when its checks
+  cannot run (the database is unreachable or the version table cannot be read).
+  The answer is still 503 `unavailable`, and the record carries no driver
+  message and no traceback. Tests pin the path prefix of the `Server-Timing`
+  omission and the 401 for a current password that cannot be encoded. The
+  [receipt](docs/10-spec-development/2026-12-20-review-followups-150-151.md)
+  records the evidence and limits.
+
 ## 2026-12-19 · Login follow-ups (SEC-004)
 
 - In the default configuration, omit the middleware's `Server-Timing` header

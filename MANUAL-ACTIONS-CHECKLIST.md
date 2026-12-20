@@ -1,5 +1,18 @@
 # Open Cycling Workshop Platform · Manual Actions & Blockers Checklist
 
+## 2026-12-20 · Review follow-ups (readiness and login)
+
+- [x] Log the exception class when readiness cannot run its checks (the database
+      is unreachable or the version table cannot be read). See the
+      [receipt](docs/10-spec-development/2026-12-20-review-followups-150-151.md).
+- [x] Pin the `Server-Timing` path-prefix boundary, the status of each
+      authentication response and the 401 for a current password that cannot
+      be encoded.
+- [ ] Qualify the exact final candidate with hosted checks and independent review.
+
+This is partial synthetic evidence, not an installation, recovery, release or
+pilot acceptance.
+
 ## 2026-12-19 · Login follow-ups (SEC-004)
 
 - [x] Omit `Server-Timing` from responses under `/api/v1/auth/` and stop excluding
@@ -7,7 +20,10 @@
       [receipt](docs/10-spec-development/2026-12-19-login-followups.md).
 - [x] Answer 422, not an unhandled error, when a new password cannot be encoded
       for hashing (create user, reset password, change password).
-- [ ] Qualify the exact final candidate with hosted checks and independent review.
+- [x] Qualify the exact final candidate with hosted checks and independent review:
+      `9cf80fe` passed 12 of 12 hosted checks, an independent review returned
+      approve with nits and no blocking finding (an earlier review of `efcd801`
+      did not complete and is not counted), and it was merged as `83cb597`.
 - [ ] Measure or equalize what remains of the login response time as seen from
       outside: the 0.2 to 0.5 ms cheap-path residual for an unknown organization
       and a possible lock-wait difference on PostgreSQL. Neither was measured
@@ -22,11 +38,14 @@ acceptance.
       behind the build's minimum revision and accept a newer one by policy. RED,
       GREEN, mutation and PostgreSQL 18.4 results are in the
       [receipt](docs/10-spec-development/2026-12-19-readiness-schema-revision.md);
-      they are local evidence, and the hosted checks and the independent review
-      of the exact head are the next item.
-- [ ] Qualify the exact candidate with hosted checks and independent review.
-- [ ] Log the exception class when readiness cannot read the version table. It
-      answers 503 without a record, as every failure of the probe did before.
+      they are local evidence; the hosted checks and the independent review of the
+      exact head are recorded in the next item.
+- [x] Qualify the exact candidate with hosted checks and independent review:
+      `6b8e942` passed 12 of 12 hosted checks, an independent delta review
+      returned approve with nits and no blocking finding, and it was merged as
+      `357770f`.
+- [x] Log the exception class when readiness cannot read the version table. See
+      the review follow-ups above.
 - [ ] Exercise the Compose health check on a restored older-schema database; today
       it is inferred from the Compose file.
 - [ ] Decide whether a build should also refuse a schema ahead of a declared

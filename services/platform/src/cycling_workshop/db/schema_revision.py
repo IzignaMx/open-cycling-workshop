@@ -26,7 +26,7 @@ class SchemaProblem:
 
 
 def schema_revision_problem(connection: Connection) -> SchemaProblem | None:
-    """Return the reason the schema cannot serve this build, or None when it can.
+    """Return the reason the schema cannot serve this build, or None when the policy accepts it.
 
     Revision ids are four digits, so comparing them as strings orders them. A newer schema is
     accepted by policy (migrations are expand-first); this check does not show that an older
