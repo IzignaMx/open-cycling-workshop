@@ -76,7 +76,10 @@ def create_app(
             with factory() as session:
                 session.execute(text("SELECT 1"))
                 problem = schema_revision_problem(session.connection())
-        except Exception:
+        except Exception as exc:
+            # The public answer stays the same. The operator's log names the exception class,
+            # never its message, which can carry connection detail.
+            logging.getLogger(__name__).warning("readiness failed: %s", type(exc).__name__)
             return JSONResponse(status_code=503, content={"status": "unavailable"})
         if problem is not None:
             # The public answer stays the same; the reason is for the operator's logs.
