@@ -2,6 +2,22 @@ schema: 1
 
 current_checkpoint: inventory_shop_workshop_plan_20261127
 
+review_followups_20261220:
+  status: partial
+  evidence: docs/10-spec-development/2026-12-20-review-followups-150-151.md
+  base: 83cb597fa7f6337c4383dd2d9e04cf55145629a7
+  scope: readiness_logs_the_exception_class_when_it_cannot_run_and_review_gaps_of_the_login_follow_ups_pinned
+  readiness_failure_log: warning_with_the_exception_class_only_no_message_no_traceback_public_answer_unchanged
+  new_tests: RED_then_GREEN_sqlite_and_postgresql_18_4_16_mutations_each_killed_six_of_them_survive_without_the_added_tests
+  local_sqlite: 844_passed_187_skipped_zero_failed
+  local_postgresql_18_4: 983_passed_6_skipped_zero_failed
+  compose_health_check: not_exercised
+  local_verification: local_verified_hosted_pending
+  hosted_candidate: pending
+  independent_review: pending
+  release: V0.1_partial
+  deployment: not_performed
+
 login_followups_20261219:
   status: partial
   evidence: docs/10-spec-development/2026-12-19-login-followups.md
@@ -13,8 +29,8 @@ login_followups_20261219:
   local_sqlite: 805_passed_184_skipped_zero_failed
   local_postgresql_18_4: 957_passed_6_skipped_zero_failed
   response_time_equality_from_outside: not_claimed_cheap_path_residual_and_lock_wait_candidate_open
-  hosted_candidate: pending
-  independent_review: pending
+  hosted_candidate: 9cf80fe_12_of_12_checks_merged_83cb597
+  independent_review: 9cf80fe_approve_with_nits_earlier_review_of_efcd801_did_not_complete
   release: V0.1_partial
   deployment: not_performed
 
@@ -31,10 +47,10 @@ readiness_schema_revision_20261219:
   rehearsal_scenario_rerun: restored_0004_ready_503_doctor_exit_1_administrator_login_503_migrated_0014_ready_200_doctor_ok_repeated_on_the_final_tree
   newer_schema_acceptance: policy_not_a_compatibility_proof
   compose_health_check: not_exercised
-  readiness_read_failure_log: open_answers_503_without_a_record
-  local_verification: local_verified_hosted_pending
-  hosted_candidate: pending
-  independent_review: first_head_approve_with_nits_merge_and_follow_up_commits_not_independently_reviewed
+  readiness_read_failure_log: closed_by_review_followups_20261220
+  local_verification: local_verified_hosted_12_of_12_on_6b8e942
+  hosted_candidate: 6b8e942_12_of_12_checks_merged_357770f
+  independent_review: ae6e82c_and_6b8e942_approve_with_nits
   release: V0.1_partial
   deployment: not_performed
 
