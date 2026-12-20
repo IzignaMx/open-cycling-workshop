@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-20 · Compose recovery exercise (synthetic)
+
+- Record a synthetic exercise of the Compose images on a restored 0004 database
+  with the non-superuser database owner: `migrate` upgraded it to 0014 with the
+  original rows intact and the API became ready; started without `migrate` the
+  API stayed at 503 with the revision in its log and became ready after `migrate`
+  without a restart; with PostgreSQL stopped the log named only
+  `OperationalError`. The backup bundle tools took and verified a 0004 backup but
+  this release refused to restore it, and the branding bundle refused it. The
+  runbooks now say so. No code changed. The
+  [receipt](docs/10-spec-development/2026-12-20-compose-recovery-exercise.md)
+  keeps `edge`, the worker, Linux, macOS, load and real data open.
+- Close in the ledgers the hosted checks and independent reviews of the review
+  follow-ups (`2885b05`) and of the upgrade and rollback rehearsal (`d6181fd`).
+
 ## 2026-12-20 · Review follow-ups (readiness and login)
 
 - `/health/ready` now logs `readiness failed: <exception class>` when the probe

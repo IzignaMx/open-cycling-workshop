@@ -61,11 +61,11 @@ On a copy of the migrated database, exercising the activation steps in the cutov
 ## Not established
 
 - Real installation and recovery, disk headroom, the maintenance window or lock time and duration on a `load` dataset (Phase 7 section 35.2).
-- The documented non-superuser database owner and privilege-sensitive behavior, or restoration of ACLs and ownership. The superuser used in this rehearsal is not a deployment recommendation.
-- The Compose images, Linux or macOS hosts, the proxy or LAN edge, and `OCWP_ENVIRONMENT` settings other than `production` with a synthetic secret.
+- The documented non-superuser database owner and privilege-sensitive behavior, or restoration of ACLs and ownership. The superuser used in this rehearsal is not a deployment recommendation. The 0004 to 0014 upgrade by the Compose `migrate` service as the non-superuser owner was exercised later (see the [Compose recovery exercise](2026-12-20-compose-recovery-exercise.md)); restoring ACLs and ownership is still not covered.
+- The Compose images, Linux or macOS hosts, the proxy or LAN edge, and `OCWP_ENVIRONMENT` settings other than `production` with a synthetic secret. The Compose images were exercised later on one Windows Docker Desktop host only, without `edge` (same exercise).
 - Populated upgrade paths for domains introduced by the 14 added tables, such as bicycles, service orders, inventory, quotes and branding. The new API did not receive a sync push, and no worker consumed the 7 unpublished outbox events.
 - Client behavior: IndexedDB migration, queued mutations and service-worker replacement (OPS-UPG-05 and section 36) were not exercised.
-- Other starting snapshots, PITR, the current bundle tool on an older database, and `ocwpctl upgrade plan` (section 32), which does not exist in the tested build.
+- Other starting snapshots, PITR, the current bundle tool on an older database (exercised later; see the Compose recovery exercise), and `ocwpctl upgrade plan` (section 32), which does not exist in the tested build.
 - Compatibility with different password-hashing parameters or a different signing secret across the upgrade.
 
 The harness and sanitized stage evidence stay outside the repository. The disposable databases were left in the loopback container.

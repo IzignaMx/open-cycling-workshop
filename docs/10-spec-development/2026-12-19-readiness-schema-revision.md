@@ -35,7 +35,7 @@ Results are from Windows 11 with Python 3.13 and `uv run`. The RED and first GRE
 
 ## Not established
 
-- Only the SQLite surrogate and PostgreSQL 18.4 were used, on one Windows host with native processes. The Compose images and their health check were not run, so that an API container would stay unhealthy on an older schema is inferred from the Compose file.
+- Only the SQLite surrogate and PostgreSQL 18.4 were used, on one Windows host with native processes. The Compose images and their health check were not run, so that an API container would stay unhealthy on an older schema is inferred from the Compose file. The container staying in Docker health `starting` on an older schema, and becoming ready after `migrate` without a restart, was observed later (see the [Compose recovery exercise](2026-12-20-compose-recovery-exercise.md)); the `unhealthy` state itself, and `edge` waiting on a healthy API, were not.
 - Only the restored 0004 database and the migrated 0014 database were repeated end to end. Other revisions were exercised by rewriting the version row in the guarded PostgreSQL test, which tests the policy and is not evidence of a restore or an upgrade.
 - Only the administrator login was tried on the restored database. Other accounts were not measured.
 - The probe adds two small catalog and version queries to every readiness request. They were not measured under load or at the Compose health check interval.

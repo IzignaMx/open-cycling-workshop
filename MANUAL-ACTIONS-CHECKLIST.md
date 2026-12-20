@@ -1,5 +1,30 @@
 # Open Cycling Workshop Platform · Manual Actions & Blockers Checklist
 
+## 2026-12-20 · Compose recovery exercise (synthetic)
+
+- [x] Exercise the Compose health check on a restored older-schema database with the
+      non-superuser owner. `migrate` upgraded a synthetic 0004 snapshot to 0014 with the
+      original rows intact and the API became ready. Started without `migrate` the API
+      stayed at 503 with the revision in its log and became ready after `migrate`
+      without a restart. With PostgreSQL stopped the log named only the exception
+      class. See the
+      [receipt](docs/10-spec-development/2026-12-20-compose-recovery-exercise.md).
+- [x] Exercise the backup bundle tools on an older-schema database and record what
+      they give. This release takes and verifies a 0004 backup but refuses to restore
+      it, and the branding bundle refuses a 0004 database with a generic message.
+- [ ] Qualify the exact final candidate of this change with hosted checks and
+      independent review.
+- [ ] Exercise `edge` waiting on a healthy API, the `unhealthy` state after the
+      allowed failures, the worker, client queues and a `load` dataset under Compose,
+      on Linux and macOS, and with the bind-mount backup directory of the
+      `operations` service.
+- [ ] Decide whether the branding bundle should check the schema revision before it
+      creates its generation directory, to give a precise message and leave nothing
+      behind.
+
+This is partial synthetic evidence, not an installation, recovery, release or pilot
+acceptance.
+
 ## 2026-12-20 · Review follow-ups (readiness and login)
 
 - [x] Log the exception class when the readiness probe raises (for example the
@@ -8,7 +33,11 @@
 - [x] Pin the `Server-Timing` path-prefix boundary, the status of each
       authentication response and the 401 for a current password that cannot
       be encoded.
-- [ ] Qualify the exact final candidate with hosted checks and independent review.
+- [x] Qualify the exact final candidate with hosted checks and independent review:
+      `d956757` passed 12 of 12 hosted checks, an independent delta review returned
+      approve with nits and no blocking finding (SQLite checks and mutations, no
+      PostgreSQL, recorded in the pull request description), and it was merged as
+      `2885b05`.
 
 This is partial synthetic evidence, not an installation, recovery, release or
 pilot acceptance.
@@ -49,8 +78,10 @@ acceptance.
       as `357770f`.
 - [x] Log the exception class when readiness cannot read the version table. See
       the review follow-ups above.
-- [ ] Exercise the Compose health check on a restored older-schema database; today
-      it is inferred from the Compose file.
+- [x] Exercise the Compose health check on a restored older-schema database. See the
+      [Compose recovery exercise](docs/10-spec-development/2026-12-20-compose-recovery-exercise.md):
+      the API container stayed at 503 and in Docker health `starting`, and became
+      ready after `migrate`. `edge` and the `unhealthy` state were not exercised.
 - [ ] Decide whether a build should also refuse a schema ahead of a declared
       compatibility window. Today only a schema behind the minimum is refused.
 - [ ] Align or explain the revision window of `ocwpctl cutover` (0010 to 0014)
@@ -70,11 +101,19 @@ pilot acceptance.
       administrator) returned 503. Decided and implemented: a schema behind the
       build is refused and a newer one is accepted by policy; see the
       [readiness receipt](docs/10-spec-development/2026-12-19-readiness-schema-revision.md).
-- [ ] Repeat the rehearsal on the Compose images, on Linux and macOS, with the
-      documented non-superuser database owner, a `load` dataset for lock times,
-      a worker and a client queue.
-- [ ] Exercise the current backup bundle tool (it needs `pg_dump` and `pg_restore`)
-      on an older-schema database and record the refusal it gives.
+- [x] Upgrade a restored 0004 snapshot with the Compose `migrate` service and the
+      documented non-superuser database owner (the upgrade part of the rehearsal; one
+      Windows Docker Desktop host, without `edge`). See the
+      [Compose recovery exercise](docs/10-spec-development/2026-12-20-compose-recovery-exercise.md).
+- [ ] Repeat the rest of the rehearsal on the Compose images (the `downgrade`
+      refusals, the cutover activation and the old binary on the new schema), and the
+      whole rehearsal on Linux and macOS, with a `load` dataset for lock times, a
+      worker and a client queue.
+- [x] Exercise the current backup bundle tool (it needs `pg_dump` and `pg_restore`)
+      on an older-schema database and record the refusal it gives. This release
+      takes and verifies a 0004 backup and refuses to restore it, saying that the
+      backup schema does not match this release; the branding bundle fails with
+      `backup failed; incomplete generation must not be used`.
 - [ ] Define which prior schema snapshots are supported, so the migration
       preservation item below can close.
 

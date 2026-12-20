@@ -126,6 +126,31 @@ la conexión y quitar esos overrides del entorno. El timeout de conexión debe s
 segundos. Los subprocesos reciben credenciales por el entorno, no por argv;
 administradores del host todavía pueden inspeccionar procesos, secretos y backups.
 
+## Respaldo de una base con esquema anterior a esta release
+
+`backup` y `verify` no rechazan una base cuyo esquema es anterior al de esta release
+(por ejemplo `0004`): generan una generación verificable cuyo manifiesto registra esa
+revisión. `restore` de esta misma release la rechaza porque las revisiones Alembic no
+coinciden (por el código, antes de conectarse al destino): `backup schema does not match
+this release; use its matching recovery release`. Recupérala con la release cuyas
+revisiones coinciden; la herramienta de esta release no es esa vía.
+
+El respaldo de branding (`scripts.database.branding_bundle backup`) falla sobre un
+esquema anterior con `backup failed; incomplete generation must not be used`. Por la
+lectura del código, consulta columnas y una tabla que esa base aún no tiene (migraciones
+0010 y 0011); el mensaje no lo dice. Deja un directorio de generación sin
+`branding-manifest.json` que `verify` rechaza (`manifest is missing or unsafe`): no lo
+conserves como respaldo.
+
+Ambos comportamientos se observaron sobre una base sintética `0004` con las imágenes de
+Compose, y el control en `0014` completó respaldo, verificación y restauración en el mismo
+entorno ([recibo](../10-spec-development/2026-12-20-compose-recovery-exercise.md)). El
+ensayo del 2026-12-19 recuperó un volcado `pg_dump` en formato custom de una base `0004`
+con `pg_restore --exit-on-error --single-transaction --no-owner --no-privileges` en una
+base vacía. Eso restaura datos, no propietarios ni privilegios, y no es un procedimiento
+calificado por esta herramienta: no se probó con el `database.dump` de una generación.
+Qué instantáneas de esquema anteriores están soportadas queda abierto.
+
 ## Ensayo en una base realmente nueva
 
 **Nunca apuntar restore a la base activa.** No hay opción de sobrescritura,

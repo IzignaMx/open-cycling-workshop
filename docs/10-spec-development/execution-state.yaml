@@ -2,6 +2,31 @@ schema: 1
 
 current_checkpoint: inventory_shop_workshop_plan_20261127
 
+compose_recovery_exercise_20261220:
+  status: partial
+  evidence: docs/10-spec-development/2026-12-20-compose-recovery-exercise.md
+  base: 2885b05b049fc00c5b24e870315b7fdd9130b428
+  scope: synthetic_0004_snapshot_restored_into_the_compose_postgresql_18_4_as_the_non_superuser_owner_then_migrated_by_the_compose_migrate_service
+  host: one_windows_11_x86_64_host_docker_desktop_linux_containers_docker_29_10_2_compose_5_8_1
+  identity: own_project_and_tag_18_check_gate_cleanup_by_exact_name_docker_state_equal_to_the_initial_snapshot
+  upgrade_under_compose: migrate_exit_0_ten_revisions_0004_to_0014_api_healthy_ready_200_doctor_ok_original_row_fingerprints_unchanged
+  login_smoke: seven_synthetic_cases_as_expected_on_the_migrated_copy
+  api_without_migrate: ready_503_docker_health_starting_doctor_schema_behind_log_names_the_revision_ready_after_migrate_without_restart
+  database_stopped: ready_503_doctor_database_error_class_log_names_only_the_class_ready_after_restart
+  backup_bundle_on_0004: backup_and_verify_ok_manifest_records_0004_restore_refused_by_this_release_branding_backup_refused_with_a_generic_message
+  backup_bundle_on_0014_control: backup_verify_restore_and_branding_backup_verify_ok
+  secrets_scan: five_distinct_values_zero_found
+  edge_gating_and_unhealthy_state: not_exercised
+  worker_and_client_queues: not_exercised
+  load_dataset_linux_and_macos: not_exercised
+  operations_bind_mount: not_exercised
+  code_changes: none
+  local_verification: local_verified_hosted_pending
+  hosted_candidate: pending
+  independent_review: pending
+  release: V0.1_partial
+  deployment: not_performed
+
 review_followups_20261220:
   status: partial
   evidence: docs/10-spec-development/2026-12-20-review-followups-150-151.md
@@ -11,10 +36,10 @@ review_followups_20261220:
   new_tests: RED_then_GREEN_sqlite_and_postgresql_18_4_16_mutations_each_killed_six_of_them_survive_without_the_added_tests
   local_sqlite: 844_passed_187_skipped_zero_failed
   local_postgresql_18_4: 983_passed_6_skipped_zero_failed
-  compose_health_check: not_exercised
-  local_verification: local_verified_hosted_pending
-  hosted_candidate: pending
-  independent_review: pending
+  compose_health_check: exercised_see_compose_recovery_exercise_20261220
+  local_verification: local_verified_hosted_12_of_12_on_d956757
+  hosted_candidate: d956757_12_of_12_checks_merged_2885b05
+  independent_review: 19054f7_and_d956757_approve_with_nits
   release: V0.1_partial
   deployment: not_performed
 
@@ -46,7 +71,7 @@ readiness_schema_revision_20261219:
   local_postgresql_18_4: 974_passed_6_skipped_zero_failed
   rehearsal_scenario_rerun: restored_0004_ready_503_doctor_exit_1_administrator_login_503_migrated_0014_ready_200_doctor_ok_repeated_on_the_final_tree
   newer_schema_acceptance: policy_not_a_compatibility_proof
-  compose_health_check: not_exercised
+  compose_health_check: exercised_see_compose_recovery_exercise_20261220_edge_and_unhealthy_state_not_exercised
   readiness_read_failure_log: closed_by_review_followups_20261220
   local_verification: local_verified_hosted_12_of_12_on_6b8e942
   hosted_candidate: 6b8e942_12_of_12_checks_merged_357770f
@@ -64,15 +89,15 @@ upgrade_rollback_rehearsal_20261219:
   downgrade: refused_forward_only_at_0014_schema_and_data_unchanged
   restore_pre_upgrade_backup: old_api_login_and_reads_passed_writes_not_tested
   new_api_on_restored_0004: readiness_200_doctor_ok_administrator_login_503_only_login_tried
-  execution_role: disposable_postgresql_superuser_non_superuser_owner_not_qualified
+  execution_role: disposable_postgresql_superuser_in_this_rehearsal_the_non_superuser_owner_upgrade_was_exercised_by_compose_recovery_exercise_20261220
   restore_owner_and_privileges: not_restored
-  open_finding: readiness_and_doctor_do_not_check_schema_revision_in_tested_build
-  compose_images: not_exercised
+  open_finding: closed_by_readiness_schema_revision_20261219
+  compose_images: exercised_on_one_windows_docker_desktop_host_without_edge_see_compose_recovery_exercise_20261220
   worker_and_client_queues: not_exercised
   real_installation_and_load_dataset: not_performed
-  local_verification: local_verified_hosted_pending
-  hosted_candidate: pending
-  independent_review: corrective_delta_pending
+  local_verification: local_verified_hosted_12_of_12_on_7cf5a96
+  hosted_candidate: 7cf5a96_12_of_12_checks_merged_d6181fd
+  independent_review: 7cf5a96_delta_approve_the_first_review_of_e0e1928_found_unsupported_claims_corrected_in_7cf5a96
   release: V0.1_partial
   deployment: not_performed
 
