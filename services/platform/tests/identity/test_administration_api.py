@@ -730,6 +730,30 @@ def test_new_password_that_cannot_be_encoded_is_a_validation_error(
     assert db.headers()
 
 
+def test_current_password_that_cannot_be_encoded_is_a_credential_failure(
+    db: Fixture, caplog: pytest.LogCaptureFixture
+):
+    import logging
+
+    headers = {**db.headers(), "Content-Type": "application/json"}
+    # Only the new password is hashed. The current one is verified like a login password: text
+    # that UTF-8 cannot encode is a wrong credential (401), not a validation error (422).
+    body = json.dumps(
+        {
+            "current_password": "\ud800CREDENTIAL_SENTINEL",
+            "new_password": "another-local-test-password",
+        }
+    )
+
+    response = db.client.post("/api/v1/auth/change-password", headers=headers, content=body)
+
+    assert response.status_code == 401, response.text
+    assert "CREDENTIAL_SENTINEL" not in response.text + caplog.text
+    assert all(record.levelno < logging.ERROR for record in caplog.records)
+    # The attempt changed nothing: the session and the original password still work.
+    assert db.client.get("/api/v1/auth/me", headers=db.headers()).status_code == 200
+
+
 def test_valid_unicode_new_password_is_still_accepted(db: Fixture):
     # Only text that UTF-8 cannot encode is rejected; accents and characters outside the Basic
     # Multilingual Plane are ordinary passwords.
