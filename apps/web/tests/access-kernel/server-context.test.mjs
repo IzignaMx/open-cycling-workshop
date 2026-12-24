@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServerContextAdapter } from '../../.tmp-kernel/src/access-kernel/server-context.js'
+import * as kernelContext from '../../.tmp-kernel/src/access-kernel/context.js'
 const now = Date.parse('2026-10-14T10:00:00Z')
 const realm = 'https://example.test/api/v1'
 const identity = () => ({
@@ -53,6 +54,24 @@ const request = (adapter, overrides = {}) =>
     isCurrent: () => true,
     ...overrides,
   })
+// Every refusal except a device clock mismatch is the same opaque error with no detail.
+function opaque(error) {
+  assert.equal(error.constructor, Error)
+  assert.equal(error.message, 'Server context verification failed')
+  assert.ok(!(error instanceof kernelContext.ServerContextClockError))
+  return true
+}
+// The device clock mismatch is a fresh, fixed and detail-free typed error.
+function clockMismatch(error) {
+  assert.equal(error.name, 'ServerContextClockError')
+  assert.equal(error.message, 'Server context lease does not match the device clock')
+  assert.ok(error instanceof kernelContext.ServerContextClockError)
+  assert.deepEqual(Object.keys(error), ['name'])
+  assert.equal(error.cause, undefined)
+  // Created by the adapter, not the instance thrown while validating the body.
+  assert.ok(!String(error.stack).includes('validateVerifiedContext'))
+  return true
+}
 test('null server realm binds to configured realm and null snapshot never activates', async () => {
   const result = await request(setup())
   assert.equal(result.state, 'BASELINE_REQUIRED')
@@ -160,12 +179,6 @@ for (const [name, mutate] of [
     },
   ],
   [
-    'future clock',
-    (v) => {
-      v.verified_at = new Date(now + 1).toISOString()
-    },
-  ],
-  [
     'expired lease',
     (v) => {
       v.offline_until = new Date(now).toISOString()
@@ -175,6 +188,19 @@ for (const [name, mutate] of [
     'unbounded lease',
     (v) => {
       v.offline_until = new Date(now + 28800001).toISOString()
+    },
+  ],
+  [
+    'unbounded lease that also starts after the device clock',
+    (v) => {
+      v.verified_at = new Date(now + 1).toISOString()
+      v.offline_until = new Date(now + 1 + 28800001).toISOString()
+    },
+  ],
+  [
+    'lease ending before it starts',
+    (v) => {
+      v.offline_until = new Date(now - 1000).toISOString()
     },
   ],
   [
@@ -193,11 +219,61 @@ for (const [name, mutate] of [
   test(`fails closed: ${name}`, async () => {
     const body = wire()
     mutate(body)
-    await assert.rejects(
-      request(setup(async () => response(body))),
-      /Server context verification failed/,
-    )
+    await assert.rejects(request(setup(async () => response(body))), opaque)
   })
+test('a malformed body fails closed with the opaque error, never a clock mismatch', async () => {
+  for (const body of [null, [], 'text', 7])
+    await assert.rejects(request(setup(async () => response(body))), opaque)
+  const text = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('{not json'))
+      controller.close()
+    },
+  })
+  await assert.rejects(request(setup(async () => response(wire(), { body: text }))), opaque)
+})
+for (const [name, mutate] of [
+  [
+    'a verification time one millisecond later than the device clock',
+    (v) => {
+      v.verified_at = new Date(now + 1).toISOString()
+    },
+  ],
+  [
+    'a lease ending exactly at the device clock',
+    (v) => {
+      v.verified_at = new Date(now - 1000).toISOString()
+      v.offline_until = new Date(now).toISOString()
+    },
+  ],
+])
+  test(`reports a device clock mismatch instead of the opaque failure: ${name}`, async () => {
+    const body = wire()
+    mutate(body)
+    await assert.rejects(request(setup(async () => response(body))), clockMismatch)
+  })
+test('a verification time equal to the device clock is accepted without tolerance', async () => {
+  const body = { ...wire(), verified_at: new Date(now).toISOString() }
+  assert.equal((await request(setup(async () => response(body)))).state, 'BASELINE_REQUIRED')
+})
+test('the clock mismatch error never reflects the bearer, the URL or any body value', async () => {
+  const body = { ...wire(), verified_at: new Date(now + 5000).toISOString() }
+  const error = await request(setup(async () => response(body))).then(
+    () => assert.fail('the context was accepted'),
+    (failure) => failure,
+  )
+  clockMismatch(error)
+  const rendered = [error.message, error.stack, String(error), JSON.stringify(error)].join('\n')
+  for (const value of [
+    'captured-token-A',
+    realm,
+    body.verified_at,
+    body.offline_until,
+    body.authorization_epoch,
+    body.dataset_incarnation,
+  ])
+    assert.ok(!rendered.includes(value), `the typed error leaked ${value}`)
+})
 test('empty, write-only and asymmetric literal grants are never expanded', async () => {
   for (const capabilities of [[], ['orders.write'], ['sync.pull', 'customers.read']]) {
     const body = { ...wire(), capabilities, account_location_id: null }
@@ -327,6 +403,16 @@ test('rejects clock rollback and expiry while reading body', async () => {
   for (const finish of [now - 1, now + 3600000, NaN]) {
     let ticks = 0
     await assert.rejects(request(setup(undefined, () => (++ticks === 1 ? now : finish))))
+  }
+})
+test('only a lease already over when the body is read is a clock mismatch', async () => {
+  for (const [finish, verdict] of [
+    [now + 3600000, clockMismatch],
+    [now - 1, opaque],
+    [NaN, opaque],
+  ]) {
+    let ticks = 0
+    await assert.rejects(request(setup(undefined, () => (++ticks === 1 ? now : finish))), verdict)
   }
 })
 test('microsecond expiry truncates conservatively and UTC offset is accepted', async () => {

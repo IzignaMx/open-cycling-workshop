@@ -19,7 +19,7 @@ import {
 import { createBrandingTransport } from '../features/branding/transport.js'
 import { liveQuery } from 'dexie'
 import { AccessKernel } from '../access-kernel/kernel.js'
-import { contextKey, principalKey } from '../access-kernel/context.js'
+import { contextKey, principalKey, ServerContextClockError } from '../access-kernel/context.js'
 import { createKernelDatabase, type KernelDatabase } from '../access-kernel/database.js'
 import { createServerContextAdapter } from '../access-kernel/server-context.js'
 import { createBaselineTransport } from '../access-kernel/baseline-transport.js'
@@ -133,7 +133,9 @@ const safeMessage = (reason: string) =>
           ? 'No se pudo confirmar el almacenamiento local. El trabajo anterior se conserva.'
           : reason === 'recovery'
             ? 'Hay trabajo anterior a una recuperación del servidor. Se conserva sin reenviarlo.'
-            : 'Se necesita verificar la sesión antes de continuar. El trabajo local se conserva.'
+            : reason === 'clock_mismatch'
+              ? 'La hora de este dispositivo no coincide con la del servidor. Revisa que la fecha y la hora de este dispositivo sean correctas y vuelve a intentarlo; si lo son, avisa a quien administra el servidor para que revise su reloj. El trabajo local se conserva.'
+              : 'Se necesita verificar la sesión antes de continuar. El trabajo local se conserva.'
 export interface RuntimeOptions {
   apiRealm: string
   storage: Storage
@@ -1172,9 +1174,11 @@ export class WorkshopController {
     } catch (error) {
       if (current())
         this.held(
-          error instanceof RuntimeHttpError && error.code === 'network_error'
-            ? 'verification_required'
-            : 'takeover',
+          error instanceof ServerContextClockError
+            ? 'clock_mismatch'
+            : error instanceof RuntimeHttpError && error.code === 'network_error'
+              ? 'verification_required'
+              : 'takeover',
         )
     }
   }
