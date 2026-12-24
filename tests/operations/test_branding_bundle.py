@@ -64,6 +64,28 @@ class Runner:
             Path(command[command.index("--file") + 1]).write_bytes(b"PGDMP synthetic archive")
 
 
+OLDER_SCHEMA_REFUSAL = (
+    "database schema does not match this release; migrate it before taking a branding backup"
+)
+UNREADABLE_SCHEMA_REFUSAL = "database schema revision cannot be read; nothing was created"
+# Captured before any test replaces it, so one test can run the real query.
+REAL_SCHEMA_REVISIONS = branding._schema_revisions
+
+
+@pytest.fixture(autouse=True)
+def source_schema_is_this_release(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The fake source sits at this release's heads unless a test says otherwise."""
+    monkeypatch.setattr(branding, "_schema_revisions", lambda connection: postgres._schema_heads())
+
+
+def fake_engine() -> MagicMock:
+    engine = MagicMock()
+    connection = engine.connect.return_value.__enter__.return_value
+    connection.execution_options.return_value = connection
+    connection.execute.return_value.scalar_one.return_value = "00000003-00000001-1"
+    return engine
+
+
 @pytest.fixture
 def bundle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     engine = MagicMock()
@@ -430,6 +452,120 @@ def test_missing_source_bytes_leave_no_branding_completion_marker(
     assert (directory / "postgres" / postgres.MANIFEST_NAME).exists()
     with pytest.raises(postgres.BackupError, match="manifest"):
         branding.verify_branding_bundle(directory, runner=Runner())
+
+
+@pytest.mark.parametrize(
+    "found",
+    [["0004"], [], ["9999"], [*postgres._schema_heads(), "9999"]],
+    ids=["behind", "no-revision-row", "ahead", "extra-revision"],
+)
+def test_backup_refuses_a_schema_that_differs_from_this_release_before_creating_anything(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, found: list[str]
+) -> None:
+    monkeypatch.setattr(postgres, "_database_metadata", lambda connection: metadata())
+    monkeypatch.setattr(branding, "_snapshot_metadata", lambda connection: snapshot())
+    monkeypatch.setattr(branding, "_schema_revisions", lambda connection: found)
+    engine, runner, root = fake_engine(), Runner(), tmp_path / "backups"
+    root.mkdir(mode=0o700)
+    with pytest.raises(postgres.BackupError) as refused:
+        branding.create_branding_bundle(
+            "postgresql://user@localhost/source",
+            root / "generation",
+            asset_root=tmp_path / "source-assets",
+            runner=runner,
+            engine_factory=lambda *args, **kwargs: engine,
+        )
+    assert str(refused.value) == OLDER_SCHEMA_REFUSAL
+    assert list(root.iterdir()) == []
+    assert runner.calls == []
+    engine.connect.return_value.__enter__.return_value.execute.assert_not_called()
+    engine.dispose.assert_called_once_with()
+
+
+def test_backup_reads_the_schema_before_it_creates_the_generation_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    events: list[str] = []
+
+    def schema_revisions(connection: object) -> list[str]:
+        events.append("read schema")
+        return postgres._schema_heads()
+
+    def new_directory(path: Path) -> None:
+        events.append(f"create {path.name}")
+        raise RuntimeError("stop before any directory exists")
+
+    runner, engine = Runner(), fake_engine()
+    monkeypatch.setattr(branding, "_schema_revisions", schema_revisions)
+    monkeypatch.setattr(branding, "_new_directory", new_directory)
+    with pytest.raises(RuntimeError, match="stop before any directory exists"):
+        branding.create_branding_bundle(
+            "postgresql://user@localhost/source",
+            tmp_path / "generation",
+            asset_root=tmp_path / "source-assets",
+            runner=runner,
+            engine_factory=lambda *args, **kwargs: engine,
+        )
+    assert events == ["read schema", "create generation"]
+    assert list(tmp_path.iterdir()) == []
+    assert runner.calls == []
+
+
+@pytest.mark.parametrize("failure", ["query", "connection"])
+def test_backup_whose_schema_revision_cannot_be_read_creates_nothing_and_leaks_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    private = RuntimeError("private-synthetic host=db.internal")
+    engine, runner, root = fake_engine(), Runner(), tmp_path / "backups"
+    root.mkdir(mode=0o700)
+    if failure == "query":
+        monkeypatch.setattr(branding, "_schema_revisions", MagicMock(side_effect=private))
+    else:
+        engine.connect.side_effect = private
+    with pytest.raises(postgres.BackupError) as refused:
+        branding.create_branding_bundle(
+            "postgresql://user@localhost/source",
+            root / "generation",
+            asset_root=tmp_path / "source-assets",
+            runner=runner,
+            engine_factory=lambda *args, **kwargs: engine,
+        )
+    assert str(refused.value) == UNREADABLE_SCHEMA_REFUSAL
+    assert refused.value.__suppress_context__ is True
+    assert list(root.iterdir()) == []
+    assert runner.calls == []
+    engine.dispose.assert_called_once_with()
+
+
+def test_schema_revisions_query_returns_every_alembic_row_in_sorted_order() -> None:
+    from sqlalchemy import create_engine
+
+    engine = create_engine("sqlite://")
+    try:
+        with engine.connect() as connection:
+            # SQLite has no schemas: an attached database named public lets the real SQL run.
+            connection.exec_driver_sql("ATTACH DATABASE ':memory:' AS public")
+            connection.exec_driver_sql(
+                "CREATE TABLE public.alembic_version (version_num VARCHAR(32) NOT NULL)"
+            )
+            connection.exec_driver_sql(
+                "INSERT INTO public.alembic_version (version_num) VALUES ('0014'), ('0013')"
+            )
+            assert REAL_SCHEMA_REVISIONS(connection) == ["0013", "0014"]
+    finally:
+        engine.dispose()
+
+
+def test_schema_revisions_of_a_database_without_a_version_table_is_empty() -> None:
+    from sqlalchemy import create_engine
+
+    engine = create_engine("sqlite://")
+    try:
+        with engine.connect() as connection:
+            connection.exec_driver_sql("ATTACH DATABASE ':memory:' AS public")
+            assert REAL_SCHEMA_REVISIONS(connection) == []
+    finally:
+        engine.dispose()
 
 
 def test_restored_asset_bytes_match_and_rotation_follows_checks(

@@ -26,7 +26,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 from test_backup_postgres_integration import disposable_databases as disposable_databases
-from test_branding_bundle import synthetic_png
+from test_branding_bundle import OLDER_SCHEMA_REFUSAL, synthetic_png
 
 from scripts.database import backup_postgres as postgres
 from scripts.database import branding_bundle as branding
@@ -329,3 +329,79 @@ def test_real_snapshot_assets_corrupt_latest_earlier_restore_and_authenticated_b
     finally:
         source.dispose()
         target.dispose()
+
+
+def migrate_source(source_url: str, revision: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = Config(str(ROOT / "services/platform/alembic.ini"))
+    config.set_main_option("script_location", str(ROOT / "services/platform/migrations"))
+    config.set_main_option("prepend_sys_path", str(ROOT / "services/platform/src"))
+    config.set_main_option("sqlalchemy.url", source_url.replace("%", "%%"))
+    monkeypatch.setenv("OCWP_DATABASE_URL", source_url)
+    command.upgrade(config, revision)
+
+
+def recorded_revisions(database_url: str) -> list[str]:
+    engine = create_engine(database_url)
+    try:
+        with engine.connect() as connection:
+            return list(
+                connection.execute(text("SELECT version_num FROM alembic_version")).scalars()
+            )
+    finally:
+        engine.dispose()
+
+
+def test_backup_of_a_schema_behind_this_release_is_refused_and_leaves_nothing(
+    disposable_databases: tuple[str, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The 0004 case seen under Compose: refuse first, so the same path works once migrated."""
+    source_url, _target_url = disposable_databases
+    root, assets = tmp_path / "backups", tmp_path / "assets"
+    root.mkdir(mode=0o700)
+    migrate_source(source_url, "0004", monkeypatch)
+    with pytest.raises(postgres.BackupError) as refused:
+        branding.create_branding_bundle(source_url, root / "generation", asset_root=assets)
+    assert str(refused.value) == OLDER_SCHEMA_REFUSAL
+    assert list(root.iterdir()) == []
+    assert recorded_revisions(source_url) == ["0004"]
+    migrate_source(source_url, "head", monkeypatch)
+    created = branding.create_branding_bundle(source_url, root / "generation", asset_root=assets)
+    assert created == root / "generation"
+    assert branding.verify_branding_bundle(created)["status"] == (
+        "branding_integrity_checked_not_restored"
+    )
+
+
+def test_cli_backup_of_a_schema_behind_this_release_exits_one_with_the_exact_message(
+    disposable_databases: tuple[str, str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source_url, _target_url = disposable_databases
+    root = tmp_path / "backups"
+    root.mkdir(mode=0o700)
+    migrate_source(source_url, "0004", monkeypatch)
+    capsys.readouterr()  # Discard migration logging so only the CLI's own output is compared.
+    status = branding.main(
+        ["backup", str(root / "generation"), "--asset-root", str(tmp_path / "assets")]
+    )
+    captured = capsys.readouterr()
+    assert status == 1
+    assert captured.out == ""
+    assert captured.err == OLDER_SCHEMA_REFUSAL + "\n"
+    assert list(root.iterdir()) == []
+
+
+def test_backup_of_a_database_without_a_version_table_is_refused_and_leaves_nothing(
+    disposable_databases: tuple[str, str], tmp_path: Path
+) -> None:
+    source_url, _target_url = disposable_databases  # Created empty: it was never migrated.
+    root = tmp_path / "backups"
+    root.mkdir(mode=0o700)
+    with pytest.raises(postgres.BackupError) as refused:
+        branding.create_branding_bundle(
+            source_url, root / "generation", asset_root=tmp_path / "assets"
+        )
+    assert str(refused.value) == OLDER_SCHEMA_REFUSAL
+    assert list(root.iterdir()) == []

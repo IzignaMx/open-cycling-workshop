@@ -23,7 +23,7 @@ from uuid import UUID
 
 from cycling_workshop.identity.cutover_cli import activate_cutover, recover_cutover
 from cycling_workshop.settings import Settings
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import Connection
 
 from scripts.database import backup_postgres as postgres
@@ -147,6 +147,21 @@ def _validate_snapshot(value: dict[str, Any]) -> None:
             _require(type(height) is int and 1 <= height <= 512)
         profile_ids.append((profile["organization_id"], profile["location_id"]))
     _require(profile_ids == sorted(set(profile_ids)))
+
+
+def _schema_revisions(connection: Connection) -> list[str]:
+    """Read every Alembic revision the connected database records, in the manifest's order.
+
+    A database that was never migrated has no version table and so records none.
+    """
+    if not inspect(connection).has_table("alembic_version", schema="public"):
+        return []
+    return [
+        str(revision)
+        for revision in connection.execute(
+            text("SELECT version_num FROM public.alembic_version ORDER BY version_num")
+        ).scalars()
+    ]
 
 
 def _snapshot_metadata(connection: Connection) -> dict[str, Any]:
@@ -376,6 +391,29 @@ def _copy_assets(source: Path, target: Path, profiles: list[dict[str, Any]]) -> 
     return count
 
 
+def _require_current_schema(database_url: str, engine_factory: postgres.EngineFactory) -> None:
+    """Refuse a database whose Alembic revisions differ from this release's heads.
+
+    Runs before any directory exists, so a refusal leaves nothing to clean up. The read is
+    outside the dump's snapshot: the manifest still records what that snapshot saw.
+    """
+    engine = postgres._engine(database_url, engine_factory)
+    try:
+        with engine.connect() as connection:
+            found = _schema_revisions(connection)
+    except Exception:
+        raise postgres.BackupError(
+            "database schema revision cannot be read; nothing was created"
+        ) from None
+    finally:
+        engine.dispose()
+    if found != postgres._schema_heads():
+        raise postgres.BackupError(
+            "database schema does not match this release; "
+            "migrate it before taking a branding backup"
+        )
+
+
 def create_branding_bundle(
     database_url: str,
     directory: Path,
@@ -384,9 +422,13 @@ def create_branding_bundle(
     runner: postgres.Runner = postgres._run,
     engine_factory: postgres.EngineFactory = create_engine,
 ) -> Path:
-    """Copy exactly the immutable references observed inside pg_dump's snapshot."""
+    """Copy exactly the immutable references observed inside pg_dump's snapshot.
+
+    A database whose schema differs from this release is refused before anything is created.
+    """
     postgres._libpq_env(database_url)
     directory = directory.absolute()
+    _require_current_schema(database_url, engine_factory)
     _new_directory(directory)
     retained: dict[str, Any] = {}
 
