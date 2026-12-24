@@ -456,8 +456,14 @@ def test_missing_source_bytes_leave_no_branding_completion_marker(
 
 @pytest.mark.parametrize(
     "found",
-    [["0004"], [], ["9999"], [*postgres._schema_heads(), "9999"]],
-    ids=["behind", "no-revision-row", "ahead", "extra-revision"],
+    [
+        ["0004"],
+        [],
+        ["9999"],
+        [*postgres._schema_heads(), "9999"],
+        ["0013", *postgres._schema_heads()],
+    ],
+    ids=["behind", "no-revision-row", "ahead", "extra-revision", "extra-revision-before-head"],
 )
 def test_backup_refuses_a_schema_that_differs_from_this_release_before_creating_anything(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, found: list[str]
@@ -535,6 +541,27 @@ def test_backup_whose_schema_revision_cannot_be_read_creates_nothing_and_leaks_n
     assert list(root.iterdir()) == []
     assert runner.calls == []
     engine.dispose.assert_called_once_with()
+
+
+@pytest.mark.parametrize("message", [OLDER_SCHEMA_REFUSAL, UNREADABLE_SCHEMA_REFUSAL])
+def test_cli_backup_refusal_goes_to_stderr_alone_with_exit_one(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    message: str,
+) -> None:
+    # No database: this pins the stream and the exit code that the PostgreSQL CLI test also
+    # checks, so a SQLite-only run still guards them.
+    monkeypatch.setenv("OCWP_DATABASE_URL", "postgresql://user@localhost/source")
+    monkeypatch.delenv("OCWP_DATABASE_URL_FILE", raising=False)
+    backup = MagicMock(side_effect=postgres.BackupError(message))
+    monkeypatch.setattr(branding, "create_branding_bundle", backup)
+    arguments = ["backup", str(tmp_path / "generation"), "--asset-root", str(tmp_path / "assets")]
+    assert branding.main(arguments) == 1
+    streams = capsys.readouterr()
+    assert streams.out == ""
+    assert streams.err == message + "\n"
+    backup.assert_called_once()
 
 
 def test_schema_revisions_query_returns_every_alembic_row_in_sorted_order() -> None:
