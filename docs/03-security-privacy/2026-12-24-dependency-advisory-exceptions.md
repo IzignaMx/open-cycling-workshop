@@ -118,7 +118,7 @@ Windows 11, Python 3.13.11, `uv run` and pip-audit 2.9.0 through `uvx`, on a wor
 Closed on 2026-12-25:
 
 - Hosted checks on the exact final head: `37ce6b0` passed 12 of 12 and the change merged as `b4c9622`.
-- Independent reviews of the exact heads `79f6d43` and `37ce6b0`: both approve with nits, no blocker. Two test gaps they named (a whitespace-only skip reason, the traceback chaining of an unreadable report) are not closed by the probe change that recorded this section; they are left for a later change.
+- Independent reviews of the exact heads `79f6d43` and `37ce6b0`: both approve with nits, no blocker. Two test gaps they named (a whitespace-only skip reason, the traceback chaining of an unreadable report) are closed by the test-gap change of 2026-12-25: `tests/ci/test_advisory_exceptions.py` gained the row `skip-reason-blank`, and its recursion test also asserts `__cause__ is None`.
 
 Still pending:
 

@@ -1,5 +1,32 @@
 # Changelog
 
+## 2026-12-25 · Five test gaps the reviews found are closed
+
+- Five behaviours the code already had and no test pinned are now pinned.
+  Each mutant below survived the published tests and is killed by this
+  change; no production code changed.
+  - A whitespace-only skip reason was treated as "not skipped" if the
+    audit gate went back to truthiness: `tests/ci/test_advisory_exceptions.py`
+    gains the row `skip-reason-blank`.
+  - The gate's error for an unreadable (too deeply nested) report could be
+    raised `from error` instead of `from None`: its test now also asserts
+    `__cause__ is None`.
+  - The branding backup's "schema revision cannot be read" refusal could be
+    raised `from error`: its test now also asserts `__cause__ is None`.
+  - The Caddy launch control's hash line could be matched anywhere in the
+    line instead of as a whole line: a row with trailing text is rejected.
+  - Its version line could be accepted without a space after `v2.11.7`: a
+    new production-control test rejects `v2.11.7foo`.
+- The removal instructions of the Pillow exception say "the four tests that
+  pin it" instead of "depend on it": three of them read the checked-in
+  policy and fail once the entry is gone; the fourth pins the premise
+  behind the entry's reason and has to be deleted in the same change.
+- The `ledger_correction` field of the launch control order entry no
+  longer reads as "exactly one input changes stage": the review's sweep
+  showed that stage movement is common.
+  Local tests only: hosted checks and independent review of the final head
+  are pending.
+
 ## 2026-12-25 · The Caddy launch control reads its log lines in any order
 
 - The CI step "Prove inventory query privacy in both actual Caddy
