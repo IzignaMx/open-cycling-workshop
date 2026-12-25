@@ -158,6 +158,18 @@ test('no clock tolerance: a verification time equal to the device clock is accep
   validateVerifiedContext({ ...valid(), verifiedAt: instant(0), offlineUntil: instant(1) }, now)
   validateVerifiedContext({ ...valid(), verifiedAt: instant(-1), offlineUntil: instant(1) }, now)
 })
+test('a lease of exactly eight hours is accepted, and one millisecond more is not', () => {
+  // Pins the lease bound itself: a lease that ends eight hours after it starts is the longest
+  // accepted one, and it is still valid while the device clock has not reached its end.
+  validateVerifiedContext(
+    { ...valid(), verifiedAt: instant(-eightHours), offlineUntil: instant(0) },
+    now - 1,
+  )
+  assertGenericRefusal(
+    refusal({ ...valid(), verifiedAt: instant(-eightHours), offlineUntil: instant(1) }),
+    'Expired or invalid server context lease',
+  )
+})
 for (const [name, patch, message] of [
   [
     'a lease longer than eight hours',

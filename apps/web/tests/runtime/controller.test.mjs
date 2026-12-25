@@ -102,7 +102,7 @@ test('live durable takeover blanks the previous tab without stealing the new ses
 const takeoverMessage =
   'Este taller está abierto en otra pestaña. Inicia sesión aquí para retomarlo.'
 const clockMessage =
-  'La hora de este dispositivo no coincide con la del servidor. Revisa que la fecha y la hora de este dispositivo sean correctas y vuelve a intentarlo; si lo son, avisa a quien administra el servidor para que revise su reloj. El trabajo local se conserva.'
+  'La hora de este dispositivo no coincide con la del servidor. Revisa que la fecha y la hora de este dispositivo sean correctas y vuelve a intentarlo; si lo son, avisa a quien administra el servidor para que revise la hora del servidor. El trabajo local se conserva.'
 const credentials = { organization_id: 'org', username: 'A', password: 'synthetic' }
 
 test('a verification fenced by another tab attempt still shows the takeover text', async (t) => {

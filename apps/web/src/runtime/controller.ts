@@ -134,7 +134,7 @@ const safeMessage = (reason: string) =>
           : reason === 'recovery'
             ? 'Hay trabajo anterior a una recuperación del servidor. Se conserva sin reenviarlo.'
             : reason === 'clock_mismatch'
-              ? 'La hora de este dispositivo no coincide con la del servidor. Revisa que la fecha y la hora de este dispositivo sean correctas y vuelve a intentarlo; si lo son, avisa a quien administra el servidor para que revise su reloj. El trabajo local se conserva.'
+              ? 'La hora de este dispositivo no coincide con la del servidor. Revisa que la fecha y la hora de este dispositivo sean correctas y vuelve a intentarlo; si lo son, avisa a quien administra el servidor para que revise la hora del servidor. El trabajo local se conserva.'
               : 'Se necesita verificar la sesión antes de continuar. El trabajo local se conserva.'
 export interface RuntimeOptions {
   apiRealm: string
