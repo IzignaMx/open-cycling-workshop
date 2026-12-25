@@ -1,5 +1,18 @@
 # Open Cycling Workshop Platform · Manual Actions & Blockers Checklist
 
+## 2026-12-25 · Five test gaps the reviews found are closed
+
+- [x] Pin five behaviours the code already had: a whitespace-only skip
+      reason fails the audit gate; an unreadable pip-audit report and an
+      unreadable schema revision are raised `from None`; the Caddy launch
+      control's hash line must match as a whole line and its version line
+      needs a space after `v2.11.7`. Each mutant survived the published
+      tests and is killed now.
+- [ ] Qualify the exact final candidate of this change with hosted checks and
+      independent review.
+
+This is partial local evidence, not hosted qualification.
+
 ## 2026-12-25 · Caddy launch control reads its log lines in any order
 
 - [x] Find why the CI step "Prove inventory query privacy in both actual Caddy
@@ -19,7 +32,7 @@ This is partial local evidence, not hosted qualification.
       It covers no other advisory, package or version. See the
       [record](docs/03-security-privacy/2026-12-24-dependency-advisory-exceptions.md).
 - [ ] Replace the Pillow pin with a release that contains the upstream fix and delete
-      the entry and the four tests that depend on it (named in the record), before
+      the entry and the four tests that pin it (named in the record), before
       2027-01-31. After that date the gate fails on the entry until it is deleted or
       renewed with the owner's approval.
 - [x] Qualify the exact final candidate of this change with hosted checks and

@@ -335,6 +335,11 @@ def test_control_accepts_every_order_of_the_log_lines(tmp_path, monkeypatch, rol
             "binary_metadata",
             id="hash-line-twice",
         ),
+        pytest.param(
+            f"{RAW_HASH_LINE} extra\n{CAPABILITY_LINE}\n{DENIED_LINE}\n",
+            "binary_metadata",
+            id="hash-line-with-trailing-text",
+        ),
     ],
 )
 def test_any_order_still_rejects_missing_duplicated_or_unexplained_lines(
@@ -344,4 +349,14 @@ def test_any_order_still_rejects_missing_duplicated_or_unexplained_lines(
     with pytest.raises(probe.EdgeProbeFailure) as caught:
         probe.launch_control(RAW_ID, "raw", tmp_path)
     assert caught.value.evidence["stage"] == stage
+    assert caught.value.evidence["cleanup"]["container"] is True
+
+
+def test_production_control_rejects_a_version_line_without_a_space(tmp_path, monkeypatch):
+    # The version must be exactly "v2.11.7" followed by a space and the build: a line such as
+    # "v2.11.7foo" is not the expected version.
+    monkeypatch.setattr(probe, "docker", launch_docker(f"{RAW_HASH_LINE}\nv2.11.7foo\n", 0))
+    with pytest.raises(probe.EdgeProbeFailure) as caught:
+        probe.launch_control(RAW_ID, "production", tmp_path)
+    assert caught.value.evidence["stage"] == "expected_outcome"
     assert caught.value.evidence["cleanup"]["container"] is True

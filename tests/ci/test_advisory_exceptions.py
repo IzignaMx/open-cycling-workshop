@@ -772,6 +772,7 @@ def test_validate_audit_without_exception_arguments_keeps_failing_on_findings() 
     "extra",
     [
         pytest.param({"skip_reason": "synthetic skip"}, id="skip-reason-text"),
+        pytest.param({"skip_reason": " "}, id="skip-reason-blank"),
         pytest.param({"skip_reason": True}, id="skip-reason-flag"),
         pytest.param({"skip_reason": 0}, id="skip-reason-zero"),
         pytest.param({"skip_reason": False}, id="skip-reason-false"),
@@ -1052,6 +1053,7 @@ def test_a_report_nested_beyond_the_decoder_limit_is_unreadable(tmp_path: Path) 
     ) as failure:
         security_scan.read_audit_report(report)
     assert failure.value.__suppress_context__ is True
+    assert failure.value.__cause__ is None
 
 
 @pytest.mark.parametrize(

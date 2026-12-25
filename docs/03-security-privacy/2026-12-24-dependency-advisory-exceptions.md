@@ -80,7 +80,7 @@ This is an argument over this repository's code. It does not prove that a crafte
 ## At expiry, or when a fix appears
 
 1. Replace the Pillow pin in `services/platform/pyproject.toml` with a release that contains the upstream fix, refresh `uv.lock`, and read the new pip-audit result.
-2. Delete the entry from the policy file and delete the four tests that depend on it: `test_checked_in_policy_is_exactly_the_owner_approved_pillow_exception`, `test_pillow_exception_premise_holds_in_this_checkout`, `test_the_captured_report_is_excepted_by_the_checked_in_policy` and `test_checked_in_policy_is_not_valid_after_its_expiry_or_for_another_pin`.
+2. Delete the entry from the policy file and delete the four tests that pin it: `test_checked_in_policy_is_exactly_the_owner_approved_pillow_exception`, `test_pillow_exception_premise_holds_in_this_checkout`, `test_the_captured_report_is_excepted_by_the_checked_in_policy` and `test_checked_in_policy_is_not_valid_after_its_expiry_or_for_another_pin`. Three of them read the checked-in policy and fail once the entry is gone; the fourth, the premise test, never reads the policy and keeps passing, so delete it in the same change.
 3. If no fixed release exists by 2027-01-31, the gate fails on the expired entry. Either keep waiting for a release and renew the entry with the owner's new approval (a new `added` and `expires`, again at most 45 days apart, a reason that still holds), or find another remedy. Do not edit the dates without the approval.
 4. A bump of Pillow without deleting the entry fails the gate as stale, and a release with a fix fails it as an advisory that now has a fixed version.
 
@@ -118,7 +118,7 @@ Windows 11, Python 3.13.11, `uv run` and pip-audit 2.9.0 through `uvx`, on a wor
 Closed on 2026-12-25:
 
 - Hosted checks on the exact final head: `37ce6b0` passed 12 of 12 and the change merged as `b4c9622`.
-- Independent reviews of the exact heads `79f6d43` and `37ce6b0`: both approve with nits, no blocker. Two test gaps they named (a whitespace-only skip reason, the traceback chaining of an unreadable report) are not closed by the probe change that recorded this section; they are left for a later change.
+- Independent reviews of the exact heads `79f6d43` and `37ce6b0`: both approve with nits, no blocker. Two test gaps they named (a whitespace-only skip reason, the traceback chaining of an unreadable report) are closed by the test-gap change of 2026-12-25: `tests/ci/test_advisory_exceptions.py` gained the row `skip-reason-blank`, and its recursion test also asserts `__cause__ is None`.
 
 Still pending:
 
