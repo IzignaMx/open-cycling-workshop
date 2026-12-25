@@ -15,6 +15,22 @@
 
 This is partial local evidence, not hosted qualification or a security audit.
 
+## 2026-12-24 · Device clock mismatch message
+
+- [ ] Decide whether the web client should tolerate a bounded device clock skew. Today
+      any server verification time later than the device clock is refused, with no
+      tolerance; since 2026-12-24 the login names the clock instead of the other-tab
+      text. A tolerance changes what the client accepts and needs its own review (see
+      the
+      [architecture note](docs/02-technical-architecture/2026-10-14-isolated-server-context-adapter.md)).
+- [ ] Decide whether the other-tab text should stay the default for the other non-network
+      refusals when a stored session is verified: an invalid session or a principal
+      change still shows it outside a real fence.
+- [ ] Qualify the exact final candidate of the device clock message with hosted checks and
+      independent review.
+
+This is partial local evidence, not hosted qualification.
+
 ## 2026-12-20 · Compose recovery exercise (synthetic)
 
 - [x] Exercise the Compose health check on a restored older-schema database with the

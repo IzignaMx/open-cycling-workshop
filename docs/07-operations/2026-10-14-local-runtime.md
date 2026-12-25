@@ -221,6 +221,16 @@ worker, index and manifest use revalidation; hashed assets are immutable. No API
 or database host-port mapping should exist. Caddy also returns a backend 502 when
 the API is unavailable rather than a successful-looking SPA response.
 
+The host clock matters for the login. The API timestamps each server context with its
+own clock, and the web client refuses a context verified later than the device clock,
+with no tolerance. A host whose clock runs ahead of true time by more than the request
+latency therefore refuses devices whose clocks are correct, and the login shows the
+device clock message; a device that is ahead of the host is not affected. Keep the host
+synchronized (on Windows: Settings, Time & language, Date & time, Sync now, or compare
+the clock with an NTP server). A host that was about 3 s ahead caused this on
+2026-12-24. See the
+[architecture note](../02-technical-architecture/2026-10-14-isolated-server-context-adapter.md).
+
 PWA qualification must separately test: first authenticated online load, offline
 customer creation, reload with pending queue retained, reconnect, queue drain and
 second-client convergence. Installing a PWA or passing an HTTP smoke alone does

@@ -18,6 +18,21 @@
   keeps the hosted checks, the independent review and the replacement of the
   Pillow pin open.
 
+## 2026-12-24 · A device clock mismatch has its own login message
+
+- When the server's verification time is later than the device clock, or the lease is
+  already over on it, the login now says that the device clock does not match the
+  server's, asks the person to check the device clock first and, if it is right, to
+  tell whoever runs the server to check the server's clock, and says that local work
+  is kept. Before, it showed "Este taller está abierto en otra pestaña". A genuine
+  fence by another tab keeps that text and a network error keeps its own message. The
+  accept and reject rule is unchanged: no clock tolerance was added, and neither
+  `kernel.ts` nor the server changed. The case was seen on a remote demo of the local
+  stack whose host clock was about 3 s ahead of true time. A bounded skew policy stays
+  an open decision that needs its own review
+  ([architecture note](docs/02-technical-architecture/2026-10-14-isolated-server-context-adapter.md)).
+  Local tests only: hosted checks and independent review of the final head are pending.
+
 ## 2026-12-20 · Compose recovery exercise (synthetic)
 
 - Record a synthetic exercise of the Compose images on a restored 0004 database
