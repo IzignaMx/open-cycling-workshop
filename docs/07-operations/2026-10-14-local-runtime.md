@@ -135,9 +135,10 @@ Readiness is HTTP 200 with `status: ready`, `environment: production`. Readiness
 and `ocwpctl doctor` (`checks.schema`) also require the database's Alembic revision
 to be at least the one this build needs: an older snapshot restored under a newer
 build answers 503 until it is migrated, and the API log names the revision found.
-Under Compose, `api` waits for `migrate`, so `up` does not serve a schema behind the
-build. Started without it (for example `up -d --no-deps api` over a restored older
-snapshot), the container stays in Docker health `starting` while the probe gets 503
+Compose starts `api` only after `migrate` has completed successfully; that says nothing
+about an `api` that is already running. Started without it (for example
+`up -d --no-deps api` over a restored older snapshot), the container stays in Docker
+health `starting` while the probe gets 503
 (observed for about 75 s; the health check allows 20 failures before Docker reports
 `unhealthy`), and running `migrate` makes the same container ready without a restart.
 This was observed on a synthetic 0004 snapshot; see the

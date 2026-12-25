@@ -101,7 +101,9 @@ No escribir contraseñas en argv, reportes o historial. Se mantienen los control
 de URL/TLS/libpq y la supresión de errores SQL sensibles de la herramienta
 PostgreSQL. Conservar cada generación anterior; no reutilizar su carpeta. Un
 fallo deja evidencia incompleta para diagnóstico y nunca autoriza eliminar la
-instalación anterior.
+instalación anterior. Una base cuyo esquema no coincide con el de esta release se
+rechaza antes de crear nada: véase
+[respaldo de una base con esquema anterior](2026-10-14-backup-restore.md#respaldo-de-una-base-con-esquema-anterior-a-esta-release).
 
 Estados:
 

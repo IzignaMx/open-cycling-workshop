@@ -138,12 +138,39 @@ probó una herramienta de restauración compatible con ese bundle `0004`. No dep
 él como único respaldo antes de migrar sin haber ensayado su recuperación en un destino
 nuevo y aislado.
 
-El respaldo de branding (`scripts.database.branding_bundle backup`) también falló en
-`0004`, con `backup failed; incomplete generation must not be used`. Según el código,
+El respaldo de branding (`scripts.database.branding_bundle backup`) falló en ese ensayo
+con `0004`, con `backup failed; incomplete generation must not be used`. Según el código,
 consulta columnas y una tabla que esa base aún no tiene (migraciones 0010 y 0011); el
-mensaje no identifica la consulta que falló. Dejó un directorio de generación sin
-`branding-manifest.json` que `verify` rechazó (`manifest is missing or unsafe`): no lo
-conserves como respaldo.
+mensaje no identificaba la consulta que falló. Dejó un directorio de generación sin
+`branding-manifest.json` que `verify` rechazó (`manifest is missing or unsafe`): si
+tienes un directorio así, no lo conserves como respaldo.
+
+Desde el cambio del 2026-12-24, `backup` lee las revisiones Alembic de la base antes de
+crear la carpeta de generación y antes de ejecutar `pg_dump`, y las compara con las de
+esta release con el mismo criterio que usa el `restore` de PostgreSQL. Si no coinciden,
+termina con código 1, no crea nada en el destino y escribe en stderr:
+
+```text
+database schema does not match this release; migrate it before taking a branding backup
+```
+
+Una base sin migrar (sin la tabla `alembic_version`) o con esa tabla vacía recibe el
+mismo mensaje. Si la revisión no se puede leer (por ejemplo, la base no responde o la
+cuenta no tiene acceso), termina igual, sin crear nada, con
+`database schema revision cannot be read; nothing was created`.
+
+Una base en el esquema de esta release se respalda como antes; `verify` y `restore` no
+cambian. Para una base con esquema anterior esta release no produce un respaldo de
+branding: migra primero (después de un respaldo de PostgreSQL ensayado como arriba) y
+toma ese respaldo después. Para una base más nueva que la herramienta el mensaje es el
+mismo, pero migrar no aplica (las migraciones sólo avanzan): usa la release que
+corresponde a esa base.
+
+La lectura ocurre fuera de la instantánea del volcado, así que una migración ejecutada
+entre la lectura y el volcado no la detecta esta comprobación; el manifiesto de
+PostgreSQL registra las revisiones que vio la instantánea y `restore` las compara con
+las de su release. Esto se probó sólo con pruebas locales; las verificaciones de CI
+hospedado y la revisión independiente de este cambio siguen pendientes.
 
 En el control con esquema `0014`, el bundle de PostgreSQL completó respaldo,
 verificación y restauración en el mismo entorno. El de branding completó respaldo y
