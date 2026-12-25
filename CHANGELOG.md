@@ -13,8 +13,11 @@
 - `launch_control` in `scripts/ci/inventory_edge_probe.py` now identifies
   each line by its content: the hash line wherever it is (exactly one), the
   capability line wherever it is (at most one), and one remaining line.
-  Missing, duplicated or unexplained lines still fail at the same stages as
-  before. The container command is unchanged.
+  Missing, duplicated or unexplained lines are still rejected. The stage
+  names are the same three as before, but a malformed input can now stop at
+  a different one of them: a duplicated hash line used to fail at
+  `capability_metadata` and now fails at `binary_metadata`. The container
+  command is unchanged.
 - Tests first: `tests/operations/test_inventory_edge_launch.py` goes from 19
   to 33 tests. Against the previous code 7 of them fail (every order except
   the one the old parser accepted, and a duplicated hash line); with the fix
