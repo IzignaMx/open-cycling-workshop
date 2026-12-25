@@ -470,7 +470,10 @@ def validate_audit(
             dependency.get("version"), str
         ):
             raise CoverageError("pip-audit dependency name/version is missing")
-        if dependency.get("skip_reason"):
+        # Only an absent, null or empty skip reason means "not skipped". Any other value is a skip
+        # pip-audit reported, whatever its type, and must not pass on truthiness alone.
+        skip = dependency.get("skip_reason")
+        if not (skip is None or skip == ""):
             raise CoverageError("pip-audit skipped a dependency")
         vulns = dependency.get("vulns")
         if not isinstance(vulns, list):
@@ -531,6 +534,10 @@ def validate_audit(
 def read_audit_report(report: Path) -> dict[str, object]:
     try:
         return json.loads(report.read_text(encoding="utf-8"))
+    except RecursionError:
+        # A report nested beyond the decoder's limit is unreadable too; keep the gate's one-line
+        # failure and its evidence file instead of a traceback.
+        raise CoverageError("pip-audit did not produce a readable JSON report") from None
     except (OSError, ValueError):
         raise CoverageError("pip-audit did not produce a readable JSON report") from None
 

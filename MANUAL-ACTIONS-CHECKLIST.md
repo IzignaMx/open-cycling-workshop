@@ -7,8 +7,9 @@
       It covers no other advisory, package or version. See the
       [record](docs/03-security-privacy/2026-12-24-dependency-advisory-exceptions.md).
 - [ ] Replace the Pillow pin with a release that contains the upstream fix and delete
-      the entry and the two tests that pin it, before 2027-01-31. After that date the
-      gate fails on the entry until it is deleted or renewed with the owner's approval.
+      the entry and the four tests that depend on it (named in the record), before
+      2027-01-31. After that date the gate fails on the entry until it is deleted or
+      renewed with the owner's approval.
 - [ ] Qualify the exact final candidate of this change with hosted checks and
       independent review.
 

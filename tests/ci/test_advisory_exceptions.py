@@ -639,6 +639,9 @@ NOT_EXCEPTED = [
     pytest.param({"fix_versions": "13.0.1"}, "13.0.0", TODAY, id="fix-versions-string"),
     pytest.param({"fix_versions": [""]}, "13.0.0", TODAY, id="fix-versions-blank-item"),
     pytest.param({"fix_versions": [13]}, "13.0.0", TODAY, id="fix-versions-integer-item"),
+    pytest.param({}, "13.0.0.post1", TODAY, id="version-that-extends-the-approved-one"),
+    pytest.param({"id": f"{ADVISORY}.1"}, "13.0.0", TODAY, id="id-that-extends-the-approved-id"),
+    pytest.param({"id": f"X{ADVISORY}"}, "13.0.0", TODAY, id="id-that-contains-the-approved-id"),
 ]
 
 
@@ -664,6 +667,18 @@ def test_a_finding_in_another_package_at_the_excepted_version_is_not_excepted(
     }
     both = {("fastapi", "13.0.0"), ("pillow", "13.0.0")}
     with pytest.raises(security_scan.CoverageError, match=rf"fastapi==13\.0\.0 {ADVISORY}"):
+        security_scan.validate_audit(report, both, both, load(tmp_path, ENTRY), TODAY)
+
+
+@pytest.mark.parametrize("other", ["pillow-heif", "pill"])
+def test_a_package_whose_name_extends_or_shortens_the_excepted_one_is_not_excepted(
+    tmp_path: Path, other: str
+) -> None:
+    report = {
+        "dependencies": [dependency("pillow", "13.0.0"), dependency(other, "13.0.0", finding())]
+    }
+    both = {("pillow", "13.0.0"), (other, "13.0.0")}
+    with pytest.raises(security_scan.CoverageError, match=rf"{other}==13\.0\.0 {ADVISORY}"):
         security_scan.validate_audit(report, both, both, load(tmp_path, ENTRY), TODAY)
 
 
@@ -714,6 +729,14 @@ def test_applied_exceptions_are_recorded_in_a_stable_order(tmp_path: Path) -> No
     ]
 
 
+def test_two_excepted_advisories_on_one_package_version_are_both_recorded(tmp_path: Path) -> None:
+    second = entry(advisory=OTHER_ADVISORY, aliases=[])
+    report = pillow_report(finding(), finding(id=OTHER_ADVISORY))
+    result = audit(report, load(tmp_path, ENTRY, second))
+    assert result.findings == 2
+    assert [item["advisory"] for item in result.applied] == sorted([ADVISORY, OTHER_ADVISORY])
+
+
 def test_the_message_offers_the_fixed_release_but_never_the_advisory_prose(
     tmp_path: Path,
 ) -> None:
@@ -750,6 +773,10 @@ def test_validate_audit_without_exception_arguments_keeps_failing_on_findings() 
     [
         pytest.param({"skip_reason": "synthetic skip"}, id="skip-reason-text"),
         pytest.param({"skip_reason": True}, id="skip-reason-flag"),
+        pytest.param({"skip_reason": 0}, id="skip-reason-zero"),
+        pytest.param({"skip_reason": False}, id="skip-reason-false"),
+        pytest.param({"skip_reason": []}, id="skip-reason-empty-list"),
+        pytest.param({"skip_reason": {}}, id="skip-reason-empty-mapping"),
     ],
 )
 def test_a_skipped_dependency_still_fails_when_an_exception_exists(
@@ -920,6 +947,34 @@ def test_run_without_a_policy_file_records_an_empty_list(
     assert run_gate(tmp_path)["applied_advisory_exceptions"] == []
 
 
+def test_an_entry_for_a_locked_package_that_no_platform_activates_is_not_stale(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    inactive = entry(advisory=OTHER_ADVISORY, aliases=[], package="winonly", versions=["1.0.0"])
+    project(tmp_path, inactive)
+    # A lock whose third package no platform marker activates (the default lock is replaced).
+    (tmp_path / "uv.lock").write_text(
+        '[[package]]\nname = "pillow"\nversion = "13.0.0"\n'
+        'source = { registry = "https://pypi.org/simple" }\n'
+        '[[package]]\nname = "winonly"\nversion = "1.0.0"\n'
+        'source = { registry = "https://pypi.org/simple" }\n',
+        encoding="utf-8",
+    )
+    # The fake exporter reads the module-level EXPORT. A lock entry that no marker
+    # activates is exported (so it is not stale) but stays out of the active set.
+    monkeypatch.setitem(
+        globals(),
+        "EXPORT",
+        "pillow==13.0.0 \\\n    --hash=sha256:abc\n"
+        "winonly==1.0.0 ; python_version < '2' \\\n    --hash=sha256:def\n",
+    )
+    # Only the platform-active packages are audited, so the report lists pillow alone.
+    clean = {"dependencies": [dependency("pillow", "13.0.0")], "fixes": []}
+    fake_tools(monkeypatch, exit_code=0, report=clean)
+    evidence = run_gate(tmp_path)
+    assert evidence["marker_excluded_package_versions"] == ["winonly==1.0.0"]
+
+
 def test_findings_without_a_policy_file_fail(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -987,6 +1042,16 @@ def test_a_report_left_by_an_earlier_run_is_never_read_as_this_runs_result(
     fake_tools(monkeypatch, exit_code=exit_code)  # The tool writes no report in this run.
     with pytest.raises(security_scan.CoverageError, match="did not produce a readable JSON report"):
         run_gate(tmp_path)
+
+
+def test_a_report_nested_beyond_the_decoder_limit_is_unreadable(tmp_path: Path) -> None:
+    report = tmp_path / "pip-audit.json"
+    report.write_text("[" * 100_000 + "]" * 100_000, encoding="utf-8")
+    with pytest.raises(
+        security_scan.CoverageError, match="did not produce a readable JSON report"
+    ) as failure:
+        security_scan.read_audit_report(report)
+    assert failure.value.__suppress_context__ is True
 
 
 @pytest.mark.parametrize(
