@@ -169,8 +169,10 @@ corresponde a esa base.
 La lectura ocurre fuera de la instantánea del volcado, así que una migración ejecutada
 entre la lectura y el volcado no la detecta esta comprobación; el manifiesto de
 PostgreSQL registra las revisiones que vio la instantánea y `restore` las compara con
-las de su release. Esto se probó sólo con pruebas locales; las verificaciones de CI
-hospedado y la revisión independiente de este cambio siguen pendientes.
+las de su release. Las verificaciones de CI hospedado pasaron 12 de 12 sobre el
+head exacto `d3f1806` y el cambio se fusionó como `aeede33`; las revisiones
+independientes de `b6b398b` y de `d3f1806` concluyeron aprobar con observaciones
+menores.
 
 En el control con esquema `0014`, el bundle de PostgreSQL completó respaldo,
 verificación y restauración en el mismo entorno. El de branding completó respaldo y

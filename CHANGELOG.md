@@ -1,5 +1,33 @@
 # Changelog
 
+## 2026-12-25 · The Caddy launch control reads its log lines in any order
+
+- The CI step "Prove inventory query privacy in both actual Caddy
+  configurations" failed at random when it read the raw-image control:
+  `getcap` prints the file capability on stdout and the shell's refusal
+  (`Operation not permitted`) goes to stderr, and Docker can store the two in
+  either order. The probe required one fixed order and refused otherwise.
+  Of the 79 CI runs read for this entry, 2 failed at that step
+  (2026-12-16 and 2026-12-25). A loop of 600 runs on the development host
+  reproduced it twice, with the refusal stored before the capability line.
+- `launch_control` in `scripts/ci/inventory_edge_probe.py` now identifies
+  each line by its content: the hash line wherever it is (exactly one), the
+  capability line wherever it is (at most one), and one remaining line.
+  Missing, duplicated or unexplained lines still fail at the same stages as
+  before. The container command is unchanged.
+- Tests first: `tests/operations/test_inventory_edge_launch.py` goes from 19
+  to 33 tests. Against the previous code 7 of them fail (every order except
+  the one the old parser accepted, and a duplicated hash line); with the fix
+  all 33 pass, and the three probe test files give 60 passed in the Linux
+  worker image. Eight one-at-a-time mutants of the parser are all killed;
+  three of them survive the 19 previous tests. `tests/operations` and
+  `tests/ci` in the same image: 2261 passed and the same 86 failing node ids
+  as `b94565e`.
+- Close in the ledgers the hosted checks and the independent reviews of the
+  branding backup schema check (`d3f1806`, merged `aeede33`), the dependency
+  advisory exception (`37ce6b0`, merged `b4c9622`) and the device clock
+  message (`ef125b2`, merged `b94565e`).
+
 ## 2026-12-24 · Branding backup checks the schema revision first
 
 - `scripts.database.branding_bundle backup` now reads the database's Alembic
@@ -13,8 +41,10 @@
   a generation directory without a manifest. A database at this release's schema
   is backed up as before; `verify` and `restore` are unchanged. The read happens
   outside the dump's snapshot. The
-  [runbook](docs/07-operations/2026-10-14-backup-restore.md) says so. Local tests
-  only: hosted checks and independent review are pending.
+  [runbook](docs/07-operations/2026-10-14-backup-restore.md) says so. Hosted
+  checks passed 12 of 12 on the exact head `d3f1806` and the change merged
+  as `aeede33`; independent reviews of `b6b398b` and of `d3f1806` both
+  concluded approve with nits.
 
 ## 2026-12-24 · Exact, expiring exception for the dependency audit
 
@@ -31,8 +61,9 @@
   2027-01-31. Its reason is that the only runtime use of Pillow decodes PNG and
   that no Python file calls ImageMath, an argument over the code and not a proof.
   The [record](docs/03-security-privacy/2026-12-24-dependency-advisory-exceptions.md)
-  keeps the hosted checks, the independent review and the replacement of the
-  Pillow pin open.
+  keeps the replacement of the Pillow pin open. Hosted checks passed 12 of 12
+  on the exact head `37ce6b0` and the change merged as `b4c9622`; independent
+  reviews of `79f6d43` and of `37ce6b0` both concluded approve with nits.
 
 ## 2026-12-24 · A device clock mismatch has its own login message
 
@@ -47,7 +78,9 @@
   stack whose host clock was about 3 s ahead of true time. A bounded skew policy stays
   an open decision that needs its own review
   ([architecture note](docs/02-technical-architecture/2026-10-14-isolated-server-context-adapter.md)).
-  Local tests only: hosted checks and independent review of the final head are pending.
+  Hosted checks passed 12 of 12 on the exact head `ef125b2` and the change
+  merged as `b94565e`; independent reviews of `1e8bb5d`, of `ba43215` and of
+  `ef125b2` all concluded approve with nits.
 
 ## 2026-12-20 · Compose recovery exercise (synthetic)
 

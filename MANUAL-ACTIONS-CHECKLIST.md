@@ -1,5 +1,17 @@
 # Open Cycling Workshop Platform · Manual Actions & Blockers Checklist
 
+## 2026-12-25 · Caddy launch control reads its log lines in any order
+
+- [x] Find why the CI step "Prove inventory query privacy in both actual Caddy
+      configurations" failed at random. Docker stored the shell's stderr
+      refusal before `getcap`'s stdout line and the probe required one order.
+      Reproduced twice in 600 local runs; `launch_control` now identifies each
+      line by its content.
+- [ ] Qualify the exact final candidate of this change with hosted checks and
+      independent review.
+
+This is partial local evidence, not hosted qualification.
+
 ## 2026-12-24 · Dependency advisory exception (Pillow)
 
 - [x] Approval by the repository owner, in chat on 2026-12-24, of an exact and
@@ -10,8 +22,10 @@
       the entry and the four tests that depend on it (named in the record), before
       2027-01-31. After that date the gate fails on the entry until it is deleted or
       renewed with the owner's approval.
-- [ ] Qualify the exact final candidate of this change with hosted checks and
-      independent review.
+- [x] Qualify the exact final candidate of this change with hosted checks and
+      independent review. Hosted checks passed 12 of 12 on the exact head
+      `37ce6b0` and the change merged as `b4c9622`; independent reviews of
+      `79f6d43` and of `37ce6b0` both concluded approve with nits.
 
 This is partial local evidence, not hosted qualification or a security audit.
 
@@ -19,15 +33,17 @@ This is partial local evidence, not hosted qualification or a security audit.
 
 - [ ] Decide whether the web client should tolerate a bounded device clock skew. Today
       any server verification time later than the device clock is refused, with no
-      tolerance; with this change the login names the clock instead of the other-tab
+      tolerance; since `b94565e` the login names the clock instead of the other-tab
       text. A tolerance changes what the client accepts and needs its own review (see
       the
       [architecture note](docs/02-technical-architecture/2026-10-14-isolated-server-context-adapter.md)).
 - [ ] Decide whether the other-tab text should stay the default for the other non-network
       refusals when a stored session is verified: an invalid session or a principal
       change still shows it outside a real fence.
-- [ ] Qualify the exact final candidate of the device clock message with hosted checks and
-      independent review.
+- [x] Qualify the exact final candidate of the device clock message with hosted
+      checks and independent review. Hosted checks passed 12 of 12 on the exact
+      head `ef125b2` and the change merged as `b94565e`; independent reviews of
+      `1e8bb5d`, of `ba43215` and of `ef125b2` all concluded approve with nits.
 
 This is partial local evidence, not hosted qualification.
 
@@ -58,8 +74,10 @@ This is partial local evidence, not hosted qualification.
       a database that differs from this release with a precise message, creating
       nothing (see the
       [runbook](docs/07-operations/2026-10-14-backup-restore.md)). Local tests only.
-- [ ] Qualify the exact final candidate of the branding backup schema check with
-      hosted checks and independent review.
+- [x] Qualify the exact final candidate of the branding backup schema check with
+      hosted checks and independent review. Hosted checks passed 12 of 12 on the
+      exact head `d3f1806` and the change merged as `aeede33`; independent
+      reviews of `b6b398b` and of `d3f1806` both concluded approve with nits.
 
 This is partial synthetic evidence, not an installation, recovery, release or pilot
 acceptance.
