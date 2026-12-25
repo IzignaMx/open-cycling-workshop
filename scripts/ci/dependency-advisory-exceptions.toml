@@ -1,0 +1,48 @@
+# Exact, expiring exceptions for the dependency audit gate (scripts/ci/security_scan.py).
+#
+# An entry covers ONE advisory for ONE package at the EXACT locked versions it lists. It applies
+# only while all of these hold: the advisory id that pip-audit reports equals `advisory`;
+# pip-audit reports no fixed version; today (UTC) is on or after `added` and on or before
+# `expires`; and every listed package/version pair is still in uv.lock. An expired or stale
+# entry fails the gate until it is deleted, or renewed with the repository owner's approval.
+# `expires` is at most 45 days after `added`. Dates are quoted YYYY-MM-DD strings.
+#
+# Format, evidence and the maintainer steps at expiry:
+# docs/03-security-privacy/2026-12-24-dependency-advisory-exceptions.md
+schema = 1
+
+[[exception]]
+advisory = "GHSA-rr9w-vmjp-9cg9"
+aliases = ["CVE-2026-137940"]
+package = "pillow"
+versions = ["13.0.0"]
+added = "2026-12-24"
+expires = "2027-01-31"
+approved_by = "Edgar Zorrilla, repository owner (approved in chat on 2026-12-24)"
+reason = """\
+Pillow 13.0.0 is the latest release on PyPI and GitHub as of 2026-12-24 and the advisory has \
+no fixed release: the upstream fix (python-pillow/Pillow pull request 10641, commit \
+f1d7ae17507a9131ee5f7599dd045a6ef4d40e08) is merged but unreleased. The advisory describes a \
+crash in ImageMath integer divide and modulo on a mode-I image (INT32_MIN divided by -1) and \
+its impact text names applications that perform an ImageMath divide or modulo. This is a \
+reachability argument over this repository's code, not a proof about the interpreter or \
+about Pillow. In the Pillow 13.0.0 wheel inspected (Windows, CPython 3.13) only \
+PIL/ImageMath.py imports the native _imagingmath module. In this repository the only runtime \
+use of Pillow is _worker_main in services/platform/src/cycling_workshop/branding/images.py, \
+which opens bytes with Image.open(io.BytesIO(data), formats=("PNG",)) and then only calls \
+load, convert, Image.frombytes and save(format="PNG"). No Python file in this repository uses \
+ImageMath; the test that pins this premise only names it in strings. The other users of \
+Pillow are the development tool apps/web/tools/generate-pwa-icons.py and tests.\
+"""
+removal = """\
+Replace the Pillow pin in services/platform/pyproject.toml with a release that contains the \
+upstream fix (python-pillow/Pillow commit f1d7ae17507a9131ee5f7599dd045a6ef4d40e08), refresh \
+uv.lock, then delete this entry and the four tests that depend on it in \
+tests/ci/test_advisory_exceptions.py: \
+test_checked_in_policy_is_exactly_the_owner_approved_pillow_exception, \
+test_pillow_exception_premise_holds_in_this_checkout, \
+test_the_captured_report_is_excepted_by_the_checked_in_policy and \
+test_checked_in_policy_is_not_valid_after_its_expiry_or_for_another_pin. The exception also \
+stops applying by itself as soon as pip-audit reports a fixed version, and the gate fails \
+on this entry after 2027-01-31 or once uv.lock no longer pins pillow 13.0.0.\
+"""

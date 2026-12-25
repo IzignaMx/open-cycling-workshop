@@ -16,6 +16,24 @@
   [runbook](docs/07-operations/2026-10-14-backup-restore.md) says so. Local tests
   only: hosted checks and independent review are pending.
 
+## 2026-12-24 · Exact, expiring exception for the dependency audit
+
+- The dependency audit can accept an advisory that has no fixed release, but only
+  through an exact, expiring entry in
+  `scripts/ci/dependency-advisory-exceptions.toml`: one advisory, one package, the
+  exact locked versions, at most 45 days, and the owner's approval named in the
+  entry. An entry stops applying when pip-audit reports a fixed version, and an
+  expired, not yet effective or stale entry fails the gate. The gate deletes a
+  report that an earlier run left behind before it audits, because pip-audit also
+  exits 1 in its fatal-error paths without writing one. The only entry covers
+  Pillow 13.0.0 and `GHSA-rr9w-vmjp-9cg9` (ImageMath divide and modulo, no fixed
+  release yet). The repository owner approved it on 2026-12-24 and it expires on
+  2027-01-31. Its reason is that the only runtime use of Pillow decodes PNG and
+  that no Python file calls ImageMath, an argument over the code and not a proof.
+  The [record](docs/03-security-privacy/2026-12-24-dependency-advisory-exceptions.md)
+  keeps the hosted checks, the independent review and the replacement of the
+  Pillow pin open.
+
 ## 2026-12-20 · Compose recovery exercise (synthetic)
 
 - Record a synthetic exercise of the Compose images on a restored 0004 database
