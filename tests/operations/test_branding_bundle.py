@@ -538,6 +538,7 @@ def test_backup_whose_schema_revision_cannot_be_read_creates_nothing_and_leaks_n
         )
     assert str(refused.value) == UNREADABLE_SCHEMA_REFUSAL
     assert refused.value.__suppress_context__ is True
+    assert refused.value.__cause__ is None
     assert list(root.iterdir()) == []
     assert runner.calls == []
     engine.dispose.assert_called_once_with()

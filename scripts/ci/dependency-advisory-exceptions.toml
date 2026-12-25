@@ -37,7 +37,7 @@ Pillow are the development tool apps/web/tools/generate-pwa-icons.py and tests.\
 removal = """\
 Replace the Pillow pin in services/platform/pyproject.toml with a release that contains the \
 upstream fix (python-pillow/Pillow commit f1d7ae17507a9131ee5f7599dd045a6ef4d40e08), refresh \
-uv.lock, then delete this entry and the four tests that depend on it in \
+uv.lock, then delete this entry and the four tests that pin it in \
 tests/ci/test_advisory_exceptions.py: \
 test_checked_in_policy_is_exactly_the_owner_approved_pillow_exception, \
 test_pillow_exception_premise_holds_in_this_checkout, \
