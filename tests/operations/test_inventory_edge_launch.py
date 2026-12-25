@@ -250,3 +250,98 @@ def test_unrecognized_file_capability_is_not_reported_as_absent(tmp_path, monkey
         probe.launch_control(RAW_ID, "raw", tmp_path)
     assert caught.value.evidence["stage"] == "capability_metadata"
     assert "file_capability" not in caught.value.evidence["observation"]
+
+
+RAW_HASH_LINE = f"{HASH}  /usr/bin/caddy"
+CAPABILITY_LINE = "/usr/bin/caddy cap_net_bind_service=ep"
+DENIED_LINE = "sh: caddy: Operation not permitted"
+VERSION_LINE = "v2.11.7 h1:synthetic"
+
+
+def launch_docker(logs: str, exit_code: int):
+    """Only what launch_control calls: run, wait and logs (the same text for any container name)."""
+
+    def docker(*args, **kwargs):
+        if args[0] == "run":
+            return "container"
+        if args[0] == "wait":
+            return str(exit_code)
+        if args[0] == "logs":
+            return logs
+        return "synthetic"
+
+    return docker
+
+
+RAW_ORDERS = [(0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0)]
+LINE_ORDERS = [("raw", order) for order in RAW_ORDERS] + [
+    ("production", (0, 1)),
+    ("production", (1, 0)),
+]
+
+
+@pytest.mark.parametrize("role, order", LINE_ORDERS)
+def test_control_accepts_every_order_of_the_log_lines(tmp_path, monkeypatch, role, order):
+    # Docker stores stdout and stderr lines in the order it copies them, so the shell's refusal
+    # (stderr) can be stored before getcap's line (stdout). Every order must give the same result.
+    lines = (
+        [RAW_HASH_LINE, CAPABILITY_LINE, DENIED_LINE]
+        if role == "raw"
+        else [RAW_HASH_LINE, VERSION_LINE]
+    )
+    assert sorted(order) == list(range(len(lines)))
+    logs = "".join(lines[index] + "\n" for index in order)
+    monkeypatch.setattr(probe, "docker", launch_docker(logs, 126 if role == "raw" else 0))
+    result = probe.launch_control(RAW_ID, role, tmp_path)
+    assert result == {
+        "image_id": RAW_ID,
+        "binary_sha256": HASH,
+        "file_capability": "cap_net_bind_service=ep" if role == "raw" else "none",
+        "exit_code": 126 if role == "raw" else 0,
+        "operation_not_permitted": role == "raw",
+        "version": None if role == "raw" else "v2.11.7",
+        "cleanup": {"container": True},
+    }
+
+
+@pytest.mark.parametrize(
+    "logs, stage",
+    [
+        pytest.param(
+            f"{RAW_HASH_LINE}\n{CAPABILITY_LINE}\n{CAPABILITY_LINE}\n{DENIED_LINE}\n",
+            "capability_metadata",
+            id="capability-line-twice",
+        ),
+        pytest.param(
+            f"{RAW_HASH_LINE}\n{DENIED_LINE}\n/usr/bin/caddy cap_sys_admin=ep\n",
+            "capability_metadata",
+            id="capability-line-unknown",
+        ),
+        pytest.param(
+            f"{RAW_HASH_LINE}\n{DENIED_LINE}\nextra output\n",
+            "capability_metadata",
+            id="extra-line",
+        ),
+        pytest.param(
+            f"{RAW_HASH_LINE}\n{DENIED_LINE}\n", "expected_outcome", id="capability-line-missing"
+        ),
+        pytest.param(
+            f"{RAW_HASH_LINE}\n{CAPABILITY_LINE}\n",
+            "capability_metadata",
+            id="refusal-line-missing",
+        ),
+        pytest.param(
+            f"{RAW_HASH_LINE}\n{RAW_HASH_LINE}\n{CAPABILITY_LINE}\n{DENIED_LINE}\n",
+            "binary_metadata",
+            id="hash-line-twice",
+        ),
+    ],
+)
+def test_any_order_still_rejects_missing_duplicated_or_unexplained_lines(
+    tmp_path, monkeypatch, logs, stage
+):
+    monkeypatch.setattr(probe, "docker", launch_docker(logs, 126))
+    with pytest.raises(probe.EdgeProbeFailure) as caught:
+        probe.launch_control(RAW_ID, "raw", tmp_path)
+    assert caught.value.evidence["stage"] == stage
+    assert caught.value.evidence["cleanup"]["container"] is True

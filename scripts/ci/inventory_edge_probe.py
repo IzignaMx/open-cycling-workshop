@@ -30,6 +30,7 @@ IMAGE = "caddy:2.11.7-alpine"
 PRIVATE = "inventory-edge-private-canary"
 REQUEST_ID = "private-edge-request-id-canary"
 UNRELATED = "inventory-edge-unrelated-canary"
+BIND_CAPABILITY_LINE = "/usr/bin/caddy cap_net_bind_service=ep"
 MAX_COMMAND_OUTPUT = 64 * 1024
 SOURCE_PATHS = (
     "infra/edge/Caddyfile",
@@ -304,14 +305,17 @@ def launch_control(image: str, role: str, data: Path) -> dict[str, Any]:
         observation["exit_code"] = code
         stage = "binary_metadata"
         lines = docker("logs", name, timeout=5).splitlines()
-        assert lines and re.fullmatch(r"[a-f0-9]{64}  /usr/bin/caddy", lines[0])
-        binary_sha256 = lines.pop(0).split()[0]
+        # stdout and stderr are copied separately, so getcap's line (stdout) may be stored before
+        # or after the shell's refusal (stderr): identify lines by content, not by position.
+        capability = "none"
+        if BIND_CAPABILITY_LINE in lines:
+            lines.remove(BIND_CAPABILITY_LINE)
+            capability = "cap_net_bind_service=ep"
+        hash_lines = [line for line in lines if re.fullmatch(r"[a-f0-9]{64}  /usr/bin/caddy", line)]
+        assert hash_lines and lines.count(hash_lines[0]) == 1
+        binary_sha256 = lines.pop(lines.index(hash_lines[0])).split()[0]
         observation["binary_sha256"] = binary_sha256
         stage = "capability_metadata"
-        capability = "none"
-        if lines and lines[0] == "/usr/bin/caddy cap_net_bind_service=ep":
-            capability = "cap_net_bind_service=ep"
-            lines.pop(0)
         assert len(lines) == 1 and not lines[0].startswith("/usr/bin/caddy ")
         observation["file_capability"] = capability
         denied = "operation not permitted" in lines[0].lower()
