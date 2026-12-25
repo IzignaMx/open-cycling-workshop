@@ -22,6 +22,16 @@ export function contextKey(context: VerifiedAccessContext): string {
     [...context.capabilities].sort(),
   ])
 }
+/**
+ * The device clock disagrees with the server context lease. Carries no cause, value or detail on
+ * purpose: the message is fixed so nothing from a response can reach logs or the screen.
+ */
+export class ServerContextClockError extends Error {
+  constructor() {
+    super('Server context lease does not match the device clock')
+    this.name = 'ServerContextClockError'
+  }
+}
 export function validateVerifiedContext(context: VerifiedAccessContext, now: number): void {
   const fields = [
     context.principal.apiRealm,
@@ -73,8 +83,6 @@ export function validateVerifiedContext(context: VerifiedAccessContext, now: num
     !Number.isFinite(now) ||
     !Number.isFinite(verified) ||
     !Number.isFinite(until) ||
-    verified > now ||
-    until <= now ||
     until <= verified ||
     until - verified > 8 * 60 * 60 * 1000
   ) {
@@ -83,6 +91,9 @@ export function validateVerifiedContext(context: VerifiedAccessContext, now: num
   if (context.snapshotProtocol !== null && context.snapshotProtocol !== 'baseline-v1') {
     throw new Error('Unsupported baseline protocol')
   }
+  // Last, so only an otherwise valid context is reported as a device clock mismatch. These are
+  // the same two refusals as before, with no tolerance: acceptance is unchanged.
+  if (verified > now || until <= now) throw new ServerContextClockError()
 }
 
 export type ContextEvent =

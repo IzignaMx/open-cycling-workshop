@@ -1,5 +1,9 @@
 import { readBoundedJson, cancelResponse } from './bounded-http.js'
-import { isDatasetIncarnation, validateVerifiedContext } from './context.js'
+import {
+  isDatasetIncarnation,
+  ServerContextClockError,
+  validateVerifiedContext,
+} from './context.js'
 import type { VerifiedAccessContext, VerificationAttempt } from './types.js'
 
 /** Routing expectation only; never a substitute for server authentication. */
@@ -220,7 +224,9 @@ export function createServerContextAdapter(options: ServerContextAdapterOptions)
         if (!current() || !Number.isFinite(finished) || finished < started) return reject()
         const context = convertServerContext(body, identity, finished)
         return Object.freeze({ state: 'BASELINE_REQUIRED', context, identity })
-      } catch {
+      } catch (error) {
+        // The one detail-free classification that may cross this boundary, as a fresh instance.
+        if (error instanceof ServerContextClockError) throw new ServerContextClockError()
         return reject()
       }
     },

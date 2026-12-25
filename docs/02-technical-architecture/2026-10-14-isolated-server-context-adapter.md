@@ -27,7 +27,11 @@ signed-expiry bound is authoritative: the client never decodes JWT claims or
 creates a longer lease. UTC microseconds are truncated conservatively to the
 kernel's millisecond time representation. Clock rollback during a request and a
 server verification time later than the local clock are rejected rather than
-silently extending trust. A future clock-skew policy requires separate review.
+silently extending trust. A refusal caused by the device clock, meaning a
+verification time later than the local clock or a lease already over on it, is
+reported with its own fixed message instead of the other-tab takeover text. The
+refusal rule itself is unchanged, without tolerance, and a future clock-skew
+policy requires separate review.
 
 Each verification synchronously copies the expected principal, selected concrete
 location, configured realm, device generation, tab attempt and opaque session

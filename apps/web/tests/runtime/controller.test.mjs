@@ -99,6 +99,99 @@ test('live durable takeover blanks the previous tab without stealing the new ses
   )
 })
 
+const takeoverMessage =
+  'Este taller está abierto en otra pestaña. Inicia sesión aquí para retomarlo.'
+const clockMessage =
+  'La hora de este dispositivo no coincide con la del servidor. Revisa que la fecha y la hora de este dispositivo sean correctas y vuelve a intentarlo; si lo son, avisa a quien administra el servidor para que revise la hora del servidor. El trabajo local se conserva.'
+const credentials = { organization_id: 'org', username: 'A', password: 'synthetic' }
+
+test('a verification fenced by another tab attempt still shows the takeover text', async (t) => {
+  const server = api(),
+    original = server.fetch
+  let reached, release
+  const barrier = new Promise((resolve) => {
+    reached = resolve
+  })
+  server.fetch = async (url, init) => {
+    if (new URL(url).pathname.endsWith('/auth/context')) {
+      reached()
+      await new Promise((resolve) => {
+        release = resolve
+      })
+    }
+    return original(url, init)
+  }
+  const first = setup(t, { server })
+  const pending = first.runtime.login(credentials)
+  await barrier
+  const second = setup(t, { name: first.name })
+  await login(second.runtime, 'B')
+  release()
+  await pending
+  assert.equal(first.runtime.getSnapshot().phase, 'held')
+  assert.equal(first.runtime.getSnapshot().message, takeoverMessage)
+})
+
+for (const behind of [1, 500, 3000])
+  test(`a device clock ${behind} ms behind the server holds with the clock message, not the takeover text`, async (t) => {
+    const f = setup(t, { now: NOW - behind })
+    await f.runtime.login(credentials)
+    const snapshot = f.runtime.getSnapshot()
+    assert.equal(snapshot.phase, 'held')
+    assert.equal(snapshot.message, clockMessage)
+    assert.notEqual(snapshot.message, takeoverMessage)
+    assert.equal(snapshot.customers.length, 0)
+    assert.deepEqual(f.server.calls, [
+      '/api/v1/auth/login',
+      '/api/v1/auth/me',
+      '/api/v1/auth/me',
+      '/api/v1/auth/context',
+    ])
+  })
+
+for (const ahead of [3600000, 7200000])
+  test(`a device clock ${ahead} ms ahead, at or past the end of the lease, holds with the clock message`, async (t) => {
+    const f = setup(t, { now: NOW + ahead })
+    await f.runtime.login(credentials)
+    assert.equal(f.runtime.getSnapshot().phase, 'held')
+    assert.equal(f.runtime.getSnapshot().message, clockMessage)
+  })
+
+for (const ahead of [0, 1, 3000])
+  test(`a device clock ${ahead} ms ahead of the server verifies and opens the workshop`, async (t) => {
+    const f = setup(t, { now: NOW + ahead })
+    await login(f.runtime)
+    assert.equal(f.runtime.getSnapshot().phase, 'ready')
+  })
+
+test('after the device clock is corrected the held session verifies again without a new login', async (t) => {
+  const f = setup(t, { now: NOW - 500 })
+  await f.runtime.login(credentials)
+  assert.equal(f.runtime.getSnapshot().message, clockMessage)
+  assert.ok(f.runtime.sessionStore.getToken())
+  f.env.now = NOW
+  await f.runtime.retryVerification()
+  await until(() => f.runtime.getSnapshot().phase === 'ready', 'corrected clock did not verify')
+  assert.equal(f.server.calls.filter((path) => path.endsWith('/auth/login')).length, 1)
+})
+
+test('a network error while verifying keeps its own message', async (t) => {
+  const server = api(),
+    original = server.fetch
+  let reads = 0
+  server.fetch = async (url, init) => {
+    if (new URL(url).pathname.endsWith('/auth/me') && ++reads === 2) throw new TypeError('offline')
+    return original(url, init)
+  }
+  const f = setup(t, { server })
+  await f.runtime.login(credentials)
+  assert.equal(f.runtime.getSnapshot().phase, 'held')
+  assert.equal(
+    f.runtime.getSnapshot().message,
+    'Se necesita verificar la sesión antes de continuar. El trabajo local se conserva.',
+  )
+})
+
 test('late context verification from A cannot reinstall data after B completes', async (t) => {
   const server = api()
   let release, reached

@@ -104,6 +104,31 @@ test('fresh verified context is blocked; no legacy data or queue is adopted', as
   assert.equal(await db.mutationQueue.count(), 1)
 })
 
+test('a context verified later than the kernel clock is refused with the typed clock error', async (t) => {
+  const { db, kernel, setNow } = await setup(t)
+  setNow(NOW - 1)
+  await assert.rejects(verified(kernel), (error) => {
+    assert.equal(error.name, 'ServerContextClockError')
+    assert.equal(error.message, 'Server context lease does not match the device clock')
+    return true
+  })
+  assert.equal(await db.accessContexts.count(), 0)
+  assert.equal(await db.cachePartitions.count(), 0)
+})
+
+test('a lease already over on the kernel clock is refused with the typed clock error', async (t) => {
+  const { db, kernel, setNow } = await setup(t)
+  // The default lease ends exactly one hour after its verification time.
+  setNow(NOW + 3_600_000)
+  await assert.rejects(verified(kernel), (error) => {
+    assert.equal(error.name, 'ServerContextClockError')
+    assert.equal(error.message, 'Server context lease does not match the device clock')
+    return true
+  })
+  assert.equal(await db.accessContexts.count(), 0)
+  assert.equal(await db.cachePartitions.count(), 0)
+})
+
 test('same-scope A/B queues, overlays, conflicts and local evidence stay separate', async (t) => {
   const { db, kernel } = await setup(t)
   const a = await completedBaseline(db, kernel)
