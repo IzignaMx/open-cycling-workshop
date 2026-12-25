@@ -36,9 +36,14 @@ This is partial local evidence, not hosted qualification or a security audit.
       allowed failures, the worker, client queues and a `load` dataset under Compose,
       on Linux and macOS, and with the bind-mount backup directory of the
       `operations` service.
-- [ ] Decide whether the branding bundle should check the schema revision before it
+- [x] Decide whether the branding bundle should check the schema revision before it
       creates its generation directory, to give a precise message and leave nothing
-      behind.
+      behind. Done: `branding_bundle backup` now reads the revisions first and refuses
+      a database that differs from this release with a precise message, creating
+      nothing (see the
+      [runbook](docs/07-operations/2026-10-14-backup-restore.md)). Local tests only.
+- [ ] Qualify the exact final candidate of the branding backup schema check with
+      hosted checks and independent review.
 
 This is partial synthetic evidence, not an installation, recovery, release or pilot
 acceptance.
@@ -130,8 +135,12 @@ pilot acceptance.
 - [x] Exercise the current backup bundle tool (it needs `pg_dump` and `pg_restore`)
       on an older-schema database and record the refusal it gives. This release
       takes and verifies a 0004 backup and refuses to restore it, saying that the
-      backup schema does not match this release; the branding bundle fails with
-      `backup failed; incomplete generation must not be used`.
+      backup schema does not match this release; the branding bundle failed on it
+      with `backup failed; incomplete generation must not be used` and left a
+      generation directory without a manifest. Since the 2026-12-24 schema check
+      the branding backup refuses such a database first, with a precise message,
+      and creates nothing (see the
+      [runbook](docs/07-operations/2026-10-14-backup-restore.md)). Local tests only.
 - [ ] Define which prior schema snapshots are supported, so the migration
       preservation item below can close.
 

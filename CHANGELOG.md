@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-24 · Branding backup checks the schema revision first
+
+- `scripts.database.branding_bundle backup` now reads the database's Alembic
+  revisions before it creates the generation directory or runs `pg_dump`. When they
+  differ from this release's heads (an older database such as 0004, a newer one,
+  or one that was never migrated) it exits 1 with
+  `database schema does not match this release; migrate it before taking a branding backup`
+  and creates nothing. When the revision cannot be read it exits 1 with
+  `database schema revision cannot be read; nothing was created`. Before, a 0004
+  database ended with `backup failed; incomplete generation must not be used` and
+  a generation directory without a manifest. A database at this release's schema
+  is backed up as before; `verify` and `restore` are unchanged. The read happens
+  outside the dump's snapshot. The
+  [runbook](docs/07-operations/2026-10-14-backup-restore.md) says so. Local tests
+  only: hosted checks and independent review are pending.
+
 ## 2026-12-24 · Exact, expiring exception for the dependency audit
 
 - The dependency audit can accept an advisory that has no fixed release, but only
@@ -25,10 +41,10 @@
   original rows intact and the API became ready; started without `migrate` the
   API stayed at 503 with the revision in its log and became ready after `migrate`
   without a restart; with PostgreSQL stopped the log named only
-  `OperationalError`. The backup bundle tools took and verified a 0004 backup but
-  this release refused to restore it, and the branding bundle refused it. The
-  runbooks now say so. No code changed. The
-  [receipt](docs/10-spec-development/2026-12-20-compose-recovery-exercise.md)
+  `OperationalError`. The PostgreSQL bundle tool took and verified a 0004 backup
+  but this release refused to restore it, and the branding backup failed on 0004
+  (no branding restore was attempted). The runbooks now say so. No code changed.
+  The [receipt](docs/10-spec-development/2026-12-20-compose-recovery-exercise.md)
   keeps `edge`, the worker, Linux, macOS, load and real data open.
 - Close in the ledgers the hosted checks and independent reviews of the review
   follow-ups (`2885b05`) and of the upgrade and rollback rehearsal (`d6181fd`).
