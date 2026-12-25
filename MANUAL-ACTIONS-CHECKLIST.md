@@ -1,5 +1,20 @@
 # Open Cycling Workshop Platform · Manual Actions & Blockers Checklist
 
+## 2026-12-24 · Dependency advisory exception (Pillow)
+
+- [x] Approval by the repository owner, in chat on 2026-12-24, of an exact and
+      expiring exception for `GHSA-rr9w-vmjp-9cg9` in Pillow 13.0.0 until 2027-01-31.
+      It covers no other advisory, package or version. See the
+      [record](docs/03-security-privacy/2026-12-24-dependency-advisory-exceptions.md).
+- [ ] Replace the Pillow pin with a release that contains the upstream fix and delete
+      the entry and the four tests that depend on it (named in the record), before
+      2027-01-31. After that date the gate fails on the entry until it is deleted or
+      renewed with the owner's approval.
+- [ ] Qualify the exact final candidate of this change with hosted checks and
+      independent review.
+
+This is partial local evidence, not hosted qualification or a security audit.
+
 ## 2026-12-20 · Compose recovery exercise (synthetic)
 
 - [x] Exercise the Compose health check on a restored older-schema database with the
