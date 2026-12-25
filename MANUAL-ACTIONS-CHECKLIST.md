@@ -19,7 +19,7 @@ This is partial local evidence, not hosted qualification or a security audit.
 
 - [ ] Decide whether the web client should tolerate a bounded device clock skew. Today
       any server verification time later than the device clock is refused, with no
-      tolerance; since 2026-12-24 the login names the clock instead of the other-tab
+      tolerance; with this change the login names the clock instead of the other-tab
       text. A tolerance changes what the client accepts and needs its own review (see
       the
       [architecture note](docs/02-technical-architecture/2026-10-14-isolated-server-context-adapter.md)).
