@@ -1,5 +1,18 @@
 # Open Cycling Workshop Platform · Manual Actions & Blockers Checklist
 
+## 2027-01-01 · Custom palette preview
+
+- [x] Build a non-submitting light/dark palette preview with closed RGB input,
+      deterministic contrast adjustment and independent semantic colors.
+- [x] Run local frontend core (1,922 passing) and scoped static verification.
+- [ ] Qualify the exact candidate through hosted browser checks, including
+      permission gating, 320px/desktop, contrast and no shared-profile write.
+      Local Chromium was missing and its pinned download was unavailable.
+- [ ] Implement the versioned persistence, compatibility, offline and backup/
+      restore gates in the
+      [custom palette proposal](docs/10-spec-development/2027-01-01-workshop-custom-palette-proposal.md).
+      No real tenant, deployment or profile is configured by this increment.
+
 ## 2026-12-25 · Five test gaps the reviews found are closed
 
 - [x] Pin five behaviours the code already had: a whitespace-only skip

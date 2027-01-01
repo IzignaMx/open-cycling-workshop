@@ -69,3 +69,62 @@
     border-color: CanvasText;
   }
 }
+
+.custom-palette-preview {
+  --ocwp-control-min-height: 48px;
+  margin-block: 1.5rem 0;
+  padding: 1rem;
+  border: 1px solid var(--ocwp-color-control-border, #65776e);
+  border-radius: var(--ocwp-radius-md, 12px);
+  min-width: 0;
+}
+.custom-palette-preview summary {
+  min-height: 48px;
+  padding-block: 0.75rem;
+  cursor: pointer;
+  font-weight: 700;
+}
+.custom-palette-preview summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.custom-palette-swatches,
+.custom-palette-comparison {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+.custom-palette-sample {
+  min-width: 0;
+  border: 1px solid;
+  padding: 0.75rem;
+}
+.custom-palette-sample h4 {
+  margin-block: 0 0.75rem;
+}
+.custom-palette-nav,
+.custom-palette-surface {
+  display: grid;
+  min-width: 0;
+  gap: 0.5rem;
+  padding: 0.75rem;
+}
+.custom-palette-nav {
+  border-block-start: 4px solid;
+}
+.custom-palette-surface {
+  border: 1px solid;
+  margin-block-start: 0.5rem;
+}
+.custom-palette-action,
+.custom-palette-chip {
+  padding: 0.65rem;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.custom-palette-chip {
+  border: 1px solid currentColor;
+}

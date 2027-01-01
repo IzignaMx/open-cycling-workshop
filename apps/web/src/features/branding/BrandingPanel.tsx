@@ -4,6 +4,7 @@ import { prepareLocalLogo } from '../../personalization/logo.js'
 import { LogoImage } from '../../personalization/LogoImage.js'
 import { isNormalizedBrandingName, type BrandingProfile } from './contracts.js'
 import type { BrandingEditorController, BrandingEditorSnapshot } from './controller.js'
+import { CustomPalettePreview } from './CustomPalettePreview.js'
 import './branding.css'
 
 function discard(): boolean {
@@ -164,7 +165,7 @@ function ConnectedBranding({
       </div>
       {canRead && snapshot.profile && snapshot.targetId === target && (
         <BrandingForm
-          key={`${snapshot.reviewId}:${target}`}
+          key={`editor:${snapshot.reviewId}:${target}`}
           controller={controller}
           snapshot={snapshot}
           target={target}
@@ -181,6 +182,9 @@ function ConnectedBranding({
           original={null}
           canWrite
         />
+      )}
+      {canWrite && (canRead ? snapshot.profile && snapshot.targetId === target : writeOnly) && (
+        <CustomPalettePreview key={`preview:${snapshot.reviewId}:${target}`} />
       )}
     </div>
   )
