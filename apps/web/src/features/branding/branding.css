@@ -71,6 +71,7 @@
 }
 
 .custom-palette-preview {
+  --ocwp-control-min-height: 48px;
   margin-block: 1.5rem 0;
   padding: 1rem;
   border: 1px solid var(--ocwp-color-control-border, #65776e);

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ChangeEvent } from 'react'
 import { THEMES, previewCustomPalette, type ThemeId } from '../../personalization/catalog.js'
 import { CUSTOM_SWATCHES, type CustomSwatches } from '../../personalization/custom-palette.js'
 
@@ -40,7 +40,9 @@ export function CustomPalettePreview() {
               autoComplete="off"
               spellCheck={false}
               aria-invalid={!/^#[0-9a-f]{6}$/i.test(swatches[key]) || swatches[key].length !== 7}
-              onChange={(event) => setSwatches({ ...swatches, [key]: event.currentTarget.value })}
+              onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                setSwatches({ ...swatches, [key]: event.currentTarget.value })
+              }
             />
           </label>
         ))}
@@ -49,7 +51,7 @@ export function CustomPalettePreview() {
         Estructura de la vista de prueba
         <select
           value={theme}
-          onChange={(event) => {
+          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
             const chosen = THEMES.find((item) => item.id === event.currentTarget.value)
             if (chosen) setTheme(chosen.id)
           }}

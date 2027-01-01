@@ -105,6 +105,48 @@ v1 cache entries. Only apply stored custom colors to a user who inherits the
 workshop palette after verified profile admission. No data migration or service
 runtime work is included in B0.
 
+## Hosted browser regression and correction
+
+The first hosted CI run (53163332647) passed all 1,922 core frontend
+tests; the direct browser suite reported 141 passes and six failures.
+A preview text field measured 46.796875 px against the required 48 px
+minimum, and repeated review/remount operations exposed duplicate forms and
+logo previews. The editor and its sibling preview shared the same React key.
+Use distinct key namespaces and a narrowly scoped 48 px minimum that wins
+over the shell's input selector. Keep the existing browser assertions and
+add explicit single-editor and single-preview counts after conflict recovery.
+The inventory expiry repetition was skipped after the failing direct suite;
+the complete qualification gate must run again unchanged.
+
+The subsequent CI run 53169201337 was cancelled during the direct browser suite.
+Its retained log nevertheless confirms the 46.796875 px measurement twice;
+the first selector correction tied the global shell rule for specificity,
+and the production CSS bundle emitted the global rule later. The editor
+conflict case progressed without a duplicate-element failure before
+cancellation, but the entire run remains unqualified. Have the shell
+input/summary rules consume an inherited minimum-height variable (default
+44 px), set 48 px only inside the preview, and retain the existing 56 px
+workshop-density and coarse-pointer rules. Remove the competing selector.
+Require all seven preview controls to meet the touch threshold in the
+existing desktop/mobile browser test, keeping all other gates unchanged.
+
+CI 53174137911: all 147 direct Chromium tests passed, including the
+seven-control and responsive/palette cases. The retry-free repeat and browser
+qualification ran, but the offline typecheck rejected two implicitly typed
+change handlers under the existing offline React shim. Explicitly use the
+shim-supported `ChangeEvent<HTMLInputElement>` and `ChangeEvent<HTMLSelectElement>`
+types, without changing the runtime behavior or the shim. Publish the two
+synthetic 1440/320 preview PNGs in a compact additional CI artifact after
+the direct suite succeeds; retain the complete browser artifacts and all
+qualification gates. A green full run and visual inspection are still required.
+
+CI 53182166223 completed the full qualification successfully on the
+preview merge candidate, including the direct browser suite, offline typecheck,
+and the qualification verifier. The two synthetic screenshots were reviewed
+at their native viewport widths; no clipped controls or horizontal overflow
+were observed. The preview was merged into main. This does not qualify
+the separately staged persistence and client-admission work.
+
 Backend candidate for the versioned contract and asset-aware recovery is specified
 separately in [custom palette persistence](2027-01-01-custom-palette-persistence.md).
 That candidate does not yet connect the editor to v2 or apply stored colors.
