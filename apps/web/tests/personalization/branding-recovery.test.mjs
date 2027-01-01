@@ -81,3 +81,28 @@ test('recovery notice is rendered as plain text without exposing markup or chang
   assert.doesNotMatch(main(html), /<img/)
   assert.match(html, /class="workshop-identity" aria-label="OCWP, taller activo"/)
 })
+
+test('admitted shared branding becomes the visible workspace identity without exposing raw location IDs', () => {
+  const html = render({
+    locationLabel: 'Punto centro',
+    sharedBranding: {
+      version: 1,
+      display_name: 'Taller de ejemplo',
+      palette_id: 'arcilla',
+      logo_state: 'none',
+      logo: null,
+    },
+  })
+  assert.match(html, /data-branding="shared"/)
+  assert.match(html, /<small>Ubicación · Punto centro<\/small>/)
+  assert.match(main(html), /class="eyebrow">Taller de ejemplo<\/p>/)
+  assert.match(html, /class="workshop-attribution">Open Cycling Workshop<\/small>/)
+  assert.doesNotMatch(html, /Ubicación · loc<\/small>/)
+})
+
+test('unconfigured workshop retains the default eyebrow and does not duplicate its name', () => {
+  const html = render({ locationLabel: 'Taller de ejemplo' })
+  assert.match(html, /data-branding="default"/)
+  assert.match(html, /<small>Taller activo<\/small>/)
+  assert.match(main(html), /class="eyebrow">Open Cycling Workshop<\/p>/)
+})

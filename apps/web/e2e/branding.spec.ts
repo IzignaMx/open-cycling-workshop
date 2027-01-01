@@ -1025,6 +1025,11 @@ for (const theme of THEMES) {
           page.locator('.workshop-logo'),
           scheme === 'light' ? 'dark' : 'light',
         )
+        await expect(page.locator('.workshop-shell')).toHaveAttribute('data-branding', 'shared')
+        await expect(page.locator('.workshop-heading .eyebrow')).toHaveText(saved.display_name)
+        const logoBox = await page.locator('.workshop-logo').boundingBox()
+        expect(logoBox!.width).toBeGreaterThanOrEqual(width >= 1024 ? 160 : 100)
+        expect(logoBox!.height).toBeGreaterThanOrEqual(width >= 1024 ? 90 : 60)
         await expectLogoCanvas(
           page.locator('.branding-preview'),
           scheme === 'light' ? 'dark' : 'light',

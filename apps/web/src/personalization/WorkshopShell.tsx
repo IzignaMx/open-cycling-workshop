@@ -160,6 +160,12 @@ export function WorkshopShell({
   }
 
   const resolved = resolvePresentation(preferences, sharedBranding, locationLabel)
+  const readableLocation = locationLabel.trim()
+  const locationDescription = !locationId
+    ? 'Sin ubicación activa'
+    : readableLocation && readableLocation !== 'OCWP' && readableLocation !== resolved.displayName
+      ? `Ubicación · ${readableLocation}`
+      : 'Taller activo'
   const rendered = resolved.preferences
   const tokens = presentationTokens(rendered)
   const style: CSSProperties = {
@@ -191,6 +197,7 @@ export function WorkshopShell({
       data-theme={preferences.themeId}
       data-scheme={tokens.appearance}
       data-density={preferences.density}
+      data-branding={resolved.shared ? 'shared' : 'default'}
       style={style}
     >
       <a className="skip-link" href="#workshop-content">
@@ -207,8 +214,8 @@ export function WorkshopShell({
               className="workshop-logo"
               src={rendered.logoDataUrl}
               alt=""
-              width="160"
-              height="48"
+              width="208"
+              height="96"
               onError={() => setBrokenLogo(rendered.logoDataUrl)}
             />
           ) : (
@@ -218,9 +225,7 @@ export function WorkshopShell({
           )}
           <span>
             <strong>{resolved.displayName}</strong>
-            <small>
-              {locationId ? `Ubicación · ${locationId.slice(-8)}` : 'Sin ubicación activa'}
-            </small>
+            <small>{locationDescription}</small>
           </span>
         </a>
         <button
@@ -246,6 +251,7 @@ export function WorkshopShell({
             Sesión: <strong>{userName}</strong>
           </span>
           <small>Vista personal · este dispositivo</small>
+          {resolved.shared && <small className="workshop-attribution">Open Cycling Workshop</small>}
         </div>
       </header>
       <div className="workshop-body">
@@ -516,7 +522,9 @@ export function WorkshopShell({
         <main id="workshop-content" tabIndex={-1} ref={content}>
           <div className="workshop-heading">
             <div>
-              <p className="eyebrow">Open Cycling Workshop</p>
+              <p className="eyebrow">
+                {resolved.shared ? resolved.displayName : 'Open Cycling Workshop'}
+              </p>
               <h1>
                 {preferences.themeId === 'plano'
                   ? 'Resumen de operaciones'
