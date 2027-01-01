@@ -18,6 +18,7 @@
     "src/personalization/repository.ts",
     "src/personalization/logo.ts",
     "src/personalization/logo-backing.ts",
-    "src/personalization/WorkshopShell.tsx"
+    "src/personalization/WorkshopShell.tsx",
+    "src/features/branding/CustomPalettePreview.tsx"
   ]
 }

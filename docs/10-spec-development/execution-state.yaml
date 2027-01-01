@@ -2,6 +2,20 @@ schema: 1
 
 current_checkpoint: inventory_shop_workshop_plan_20261127
 
+custom_palette_preview_20270101:
+  status: partial
+  evidence: docs/10-spec-development/2027-01-01-workshop-custom-palette-proposal.md
+  base: bce4c8bbbfcb71a1967fc0e09a45a965872bfc3d
+  scope: ephemeral_connected_editor_preview_only_no_profile_or_cache_mutation
+  requirements: [FR-WL-001, FR-WL-006, ACC-009]
+  front_core: 1922_passed_no_skips_no_failures
+  focused: five_passed_four_red_before_implementation
+  local_static: types_e2e_types_eslint_prettier_repository_and_pwa_build_pass
+  browser: blocked_local_browser_missing_and_pinned_download_unavailable_hosted_pending
+  persistence_and_restore: not_implemented_in_this_increment
+  release: V0.1_partial
+  deployment: not_performed
+
 test_gaps_from_reviews_20261225:
   status: partial
   evidence: CHANGELOG.md

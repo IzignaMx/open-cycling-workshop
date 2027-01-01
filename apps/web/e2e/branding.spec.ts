@@ -386,6 +386,51 @@ test('per-location brands converge to a second user without changing operational
     await expectBrand(observer, original)
     const logo = await syntheticLogo(page)
     await loadEditor(page, f.locationA)
+    // A preview is deliberately outside the save form and cannot publish a profile.
+    const palettePreview = page.getByText('Probar colores personalizados', { exact: true })
+    await palettePreview.click()
+    const sample = page.getByRole('group', { name: 'Colores de prueba', exact: true })
+    await expect(sample).toBeVisible()
+    const primary = sample.getByLabel('Color principal', { exact: true })
+    await primary.fill('#112233')
+    await expect(page.getByRole('region', { name: 'Vista clara', exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Vista oscura', exact: true })).toBeVisible()
+    const previousViewport = page.viewportSize()!
+    for (const width of [1440, 320]) {
+      await page.setViewportSize({ width, height: 1000 })
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true)
+      expect((await primary.boundingBox())!.height).toBeGreaterThanOrEqual(48)
+      const accessibility = await new AxeBuilder({ page })
+        .include('.custom-palette-preview')
+        .analyze()
+      expect(
+        accessibility.violations.filter((violation) =>
+          ['critical', 'serious'].includes(violation.impact ?? ''),
+        ),
+      ).toEqual([])
+      // Synthetic swatches only; the existing capture helper excludes credentials.
+      await capture(page, info, `custom-palette-preview-${width}`)
+    }
+    await page.emulateMedia({ forcedColors: 'active' })
+    await primary.focus()
+    await expect(primary).toBeFocused()
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true)
+    await page.emulateMedia({ forcedColors: 'none' })
+    await page.setViewportSize(previousViewport)
+    await primary.fill('#xyzxyz')
+    await expect(
+      page.getByText('Usa cuatro colores RGB válidos, por ejemplo #234567.', { exact: true }),
+    ).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Vista clara', exact: true })).toHaveCount(0)
+    await primary.fill('#112233')
+    await primary.press('Enter')
+    expect(await read(request, owner, f.locationA)).toEqual(original)
+    await expectBrand(page, original)
+    await palettePreview.click()
     await page.getByLabel('Nombre visible del taller', { exact: true }).fill('Marca A compartida')
     await page
       .getByRole('combobox', { name: 'Paleta compartida', exact: true })
@@ -579,6 +624,9 @@ for (const grant of GRANTS) {
         page.getByRole('form', { name: 'Editar marca compartida', exact: true }),
       ).toHaveCount(0)
     }
+    await expect(page.getByText('Probar colores personalizados', { exact: true })).toHaveCount(
+      grant.write ? 1 : 0,
+    )
     const update = await request.put(endpoint(f.locationA), {
       headers: authorization(scoped),
       data: input('Reemplazo autorizado si tiene escritura', 'arcilla', 1),

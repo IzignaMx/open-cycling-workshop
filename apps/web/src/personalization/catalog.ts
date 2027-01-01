@@ -1,4 +1,5 @@
 import type { PresentationPreferences } from './preferences.js'
+import { deriveCustomAccent, parseCustomSwatches } from './custom-palette.js'
 
 // Derived from the four approved visual proposals; appearance extensions are measured separately.
 export const THEMES = [
@@ -432,4 +433,22 @@ export function presentationTokens(preferences: PresentationPreferences) {
     controlRadius: theme.tokens.radiusControl,
     semantic: SEMANTIC_TOKENS,
   }
+}
+
+/** Ephemeral preview only: never admitted as a v1 profile or personal preference. */
+export function previewCustomPalette(value: unknown, themeId: ThemeId, scheme: 'light' | 'dark') {
+  const swatches = parseCustomSwatches(value)
+  if (!swatches) return null
+  const base = presentationTokens({
+    schemaVersion: 2,
+    themeId,
+    paletteId: 'bosque',
+    paletteSource: 'workshop',
+    scheme,
+    density: 'comfortable',
+    logoMode: 'none',
+    logoDataUrl: null,
+  })
+  const accent = deriveCustomAccent(swatches, scheme, base.surface, base.canvas)
+  return accent ? { swatches, tokens: { ...base, ...accent } } : null
 }

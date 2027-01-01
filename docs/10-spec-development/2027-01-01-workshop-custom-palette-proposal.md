@@ -62,3 +62,45 @@ Validate configuration in a disposable workshop with fictional orders, then
 with the actual operator present. Collect the owner-approved palette and logo
 privately. Installation, persistence, restored application, and actual workshop
 acceptance are separately evidenced. This spec does not claim any such evidence.
+
+## Increment B0 — bounded visual laboratory
+
+This increment implements a disposable preview in the connected branding editor,
+available to the writer after loading a reviewed location (or explicitly
+preparing a complete write-only replacement). It is a sibling of the shared
+profile form, not part of its submission. Four typed RGB swatches and a
+structural-theme selector render both schemes; invalid input removes the sample.
+The navigation background and decorative swatches retain exact RGB values; the
+button and link colors move towards black in light mode or white in dark mode
+until the minimum ratio is met against both existing neutral surfaces. The
+foreground is the better-contrast of black and white. Hover has its own
+foreground. Semantics, neutral surfaces, and actual personal/shared preferences
+remain untouched. Nothing is stored in the browser, sent to the server or
+consumed by the operational shell. The example values are synthetic, and the
+preview is explicitly labeled as unsaved. This is an FR-WL-001/006 and ACC-009
+preparation, not completion of those requirements or an accessibility certificate.
+
+### Increment B1 — candidate compatibility decision for subsequent work
+
+The existing architecture ADR excludes arbitrary colors from the v1 profile.
+Keep GET/PUT v1 DTOs byte-compatible. Add a separate versioned branding
+endpoint with a strict nullable four-swatch object and the same profile version
+and tenant/actor authority, rather than changing the old parser or introducing
+a second uncoordinated profile revision. Retain the preset ID as the safe v1
+projection and explicit fallback. When a custom profile is active, v1 reads
+return the preset projection; a v1 write must refuse to replace it even when its
+CAS version matches. Only an explicit v2 replacement with null clears custom
+colors. The new editor must distinguish actual v1-only server support from an
+unconfirmed or malformed v2 response; never silently write via legacy fallback.
+
+Review this proposed compatibility approach against the existing cache admission
+and realm partition invariants before introducing any API/schema change. The
+stored profile revision, audit, backup snapshot, migration and restore
+validation must bind the same palette document to the same location. Test legacy
+clients, mixed-version concurrent updates and old database upgrades without
+deleting data. Use identical authority and expiry checks, preserve the
+branding.write/read separation, and include version conflict and rejected
+legacy writes. A new response shape must not be injected into existing closed
+v1 cache entries. Only apply stored custom colors to a user who inherits the
+workshop palette after verified profile admission. No data migration or service
+runtime work is included in B0.
