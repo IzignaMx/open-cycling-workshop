@@ -104,3 +104,16 @@ legacy writes. A new response shape must not be injected into existing closed
 v1 cache entries. Only apply stored custom colors to a user who inherits the
 workshop palette after verified profile admission. No data migration or service
 runtime work is included in B0.
+
+## Hosted browser regression and correction
+
+The first hosted CI run (53163332647) passed all 1,922 core frontend
+tests; the direct browser suite reported 141 passes and six failures.
+A preview text field measured 46.796875 px against the required 48 px
+minimum, and repeated review/remount operations exposed duplicate forms and
+logo previews. The editor and its sibling preview shared the same React key.
+Use distinct key namespaces and a narrowly scoped 48 px minimum that wins
+over the shell's input selector. Keep the existing browser assertions and
+add explicit single-editor and single-preview counts after conflict recovery.
+The inventory expiry repetition was skipped after the failing direct suite;
+the complete qualification gate must run again unchanged.

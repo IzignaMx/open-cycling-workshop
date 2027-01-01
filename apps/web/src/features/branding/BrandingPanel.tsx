@@ -165,7 +165,7 @@ function ConnectedBranding({
       </div>
       {canRead && snapshot.profile && snapshot.targetId === target && (
         <BrandingForm
-          key={`${snapshot.reviewId}:${target}`}
+          key={`editor:${snapshot.reviewId}:${target}`}
           controller={controller}
           snapshot={snapshot}
           target={target}
@@ -184,7 +184,7 @@ function ConnectedBranding({
         />
       )}
       {canWrite && (canRead ? snapshot.profile && snapshot.targetId === target : writeOnly) && (
-        <CustomPalettePreview key={`${snapshot.reviewId}:${target}`} />
+        <CustomPalettePreview key={`preview:${snapshot.reviewId}:${target}`} />
       )}
     </div>
   )

@@ -690,6 +690,8 @@ test('CAS conflict preserves the immutable reviewed version and unsent branding 
   expect(confirmation.message()).toContain('¿Descartar el borrador de marca compartida?')
   await confirmation.accept()
   await reload
+  await expect(form).toHaveCount(1)
+  await expect(page.locator('.custom-palette-preview')).toHaveCount(1)
   await expect(form.getByLabel('Nombre visible del taller', { exact: true })).toHaveValue(
     'Cambio de otro dispositivo',
   )
