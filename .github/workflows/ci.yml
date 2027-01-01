@@ -394,6 +394,15 @@ jobs:
             apps/web/test-results/direct/
             apps/web/playwright-report/direct/
           if-no-files-found: warn
+      - name: Upload compact custom palette preview evidence
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-custom-palette-preview-${{ github.sha }}
+          path: |
+            apps/web/test-results/direct/**/custom-palette-preview-1440.png
+            apps/web/test-results/direct/**/custom-palette-preview-320.png
+          if-no-files-found: error
       - name: Repeat sync and order baseline journeys without retries
         id: browser_repeat_sync_order
         shell: bash

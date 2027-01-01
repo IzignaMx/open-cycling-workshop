@@ -129,3 +129,13 @@ input/summary rules consume an inherited minimum-height variable (default
 workshop-density and coarse-pointer rules. Remove the competing selector.
 Require all seven preview controls to meet the touch threshold in the
 existing desktop/mobile browser test, keeping all other gates unchanged.
+
+CI 53174137911: all 147 direct Chromium tests passed, including the
+seven-control and responsive/palette cases. The retry-free repeat and browser
+qualification ran, but the offline typecheck rejected two implicitly typed
+change handlers under the existing offline React shim. Explicitly use the
+shim-supported `ChangeEvent<HTMLInputElement>` and `ChangeEvent<HTMLSelectElement>`
+types, without changing the runtime behavior or the shim. Publish the two
+synthetic 1440/320 preview PNGs in a compact additional CI artifact after
+the direct suite succeeds; retain the complete browser artifacts and all
+qualification gates. A green full run and visual inspection are still required.
