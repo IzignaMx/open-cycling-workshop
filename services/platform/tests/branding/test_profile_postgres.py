@@ -138,3 +138,70 @@ def test_explicit_adoption_serializes_and_only_one_expected_version_commits(
     assert results.count("stale_user_version") == 1
     assert db.user(actor).version == db.user(actor).session_version == 2
     assert len(db.audits()) == 1 and db.audits()[0].action == "user.branding_adopted"
+
+
+def test_mixed_version_writers_cannot_discard_an_active_custom_palette(administration_postgres):
+    db = administration_postgres
+    _, headers, path = prepare(db)
+    path_v2 = path.replace("/v1/", "/v2/")
+    colors = {
+        "primary": "#123ABC",
+        "secondary": "#234ABC",
+        "highlight": "#345ABC",
+        "trim": "#456ABC",
+    }
+
+    def candidate(version: int, palette: dict[str, str]):
+        return {
+            "schema_version": 2,
+            "profile": {**PAYLOAD, "expected_version": version},
+            "custom_palette": palette,
+        }
+
+    first = db.request(HttpCommand("PUT", path_v2, headers, candidate(0, colors)))
+    assert first.status_code == 200, first.text
+    next_colors = {**colors, "secondary": "#ABCDEF"}
+    old, new = db.race(
+        HttpCommand("PUT", path, headers, {**PAYLOAD, "expected_version": 1}),
+        HttpCommand("PUT", path_v2, headers, candidate(1, next_colors)),
+    )
+    assert old.status_code == 409
+    assert new.status_code == 200, new.text
+    assert new.json()["profile"]["version"] == 2
+    assert new.json()["custom_palette"] == next_colors
+    final = db.request(HttpCommand("GET", path_v2, headers))
+    assert final.json() == new.json()
+    assert db.request(HttpCommand("GET", path, headers)).json() == new.json()["profile"]
+    assert len(db.audits()) == 2
+
+
+def test_two_real_v2_writers_share_the_same_profile_revision(administration_postgres):
+    db = administration_postgres
+    _, headers, path = prepare(db)
+    path_v2 = path.replace("/v1/", "/v2/")
+    colors = {
+        "primary": "#123ABC",
+        "secondary": "#234ABC",
+        "highlight": "#345ABC",
+        "trim": "#456ABC",
+    }
+    responses = db.race(
+        *[
+            HttpCommand(
+                "PUT",
+                path_v2,
+                headers,
+                {
+                    "schema_version": 2,
+                    "profile": PAYLOAD,
+                    "custom_palette": {**colors, "primary": primary},
+                },
+            )
+            for primary in ("#FEDCBA", "#ABCDEF")
+        ]
+    )
+    assert sorted(response.status_code for response in responses) == [200, 409]
+    success = next(response.json() for response in responses if response.status_code == 200)
+    assert success["profile"]["version"] == 1
+    assert db.request(HttpCommand("GET", path_v2, headers)).json() == success
+    assert len(db.audits()) == 1

@@ -77,7 +77,7 @@ def test_additive_quote_migration_and_forward_only_retention(identity_migration_
     command.upgrade(config, "head")
     assert set(inspect(engine).get_table_names()) >= TABLES
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0014"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0015"
         for table, rows in before.items():
             current = list(connection.execute(text(f"SELECT * FROM {table}")).mappings())
             assert len(current) == len(rows)
@@ -728,7 +728,7 @@ def test_downgrade_refuses_before_changes(quote_database):
     with pytest.raises(RuntimeError, match="forward-only"):
         command.downgrade(config, "0011")
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0014"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0015"
         assert {
             table: connection.scalar(text(f"SELECT count(*) FROM {table}")) for table in TABLES
         } == before

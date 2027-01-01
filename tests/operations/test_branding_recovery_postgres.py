@@ -48,20 +48,36 @@ def login(client: TestClient, organization: str) -> dict[str, str]:
     }
 
 
+COLORS = {"primary": "#123ABC", "secondary": "#234ABC", "highlight": "#345ABC", "trim": "#456ABC"}
+LATER_COLORS = {**COLORS, "secondary": "#ABCDEF"}
+
+
 def put(
-    client: TestClient, headers: dict[str, str], location: str, data: bytes, *, version: int = 0
+    client: TestClient,
+    headers: dict[str, str],
+    location: str,
+    data: bytes,
+    *,
+    version: int = 0,
+    custom: dict[str, str] | None = None,
 ) -> dict[str, Any]:
+    profile = {
+        "expected_version": version,
+        "display_name": f"Synthetic brand {location} {version}",
+        "palette_id": "jade",
+        "logo_png_base64": base64.b64encode(data).decode("ascii"),
+    }
     response = client.put(
-        f"/api/v1/locations/{location}/branding",
+        f"/api/v{2 if custom else 1}/locations/{location}/branding",
         headers=headers,
-        json={
-            "expected_version": version,
-            "display_name": f"Synthetic brand {location} {version}",
-            "palette_id": "jade",
-            "logo_png_base64": base64.b64encode(data).decode("ascii"),
-        },
+        json={"schema_version": 2, "profile": profile, "custom_palette": custom}
+        if custom
+        else profile,
     )
     assert response.status_code == 200, response.text
+    if custom:
+        assert response.json()["custom_palette"] == custom
+        return response.json()["profile"]
     return response.json()
 
 
@@ -145,7 +161,7 @@ def test_real_snapshot_assets_corrupt_latest_earlier_restore_and_authenticated_b
                     == 200
                 )
             expected = {
-                "a1": put(client, old_headers["recovery-a"], "a1", synthetic_png()),
+                "a1": put(client, old_headers["recovery-a"], "a1", synthetic_png(), custom=COLORS),
                 "a2": put(client, old_headers["recovery-a"], "a2", synthetic_png(b"\xff\0\0\xff")),
                 "b1": put(client, old_headers["recovery-b"], "b1", synthetic_png(b"\0\xff\0\xff")),
             }
@@ -178,6 +194,7 @@ def test_real_snapshot_assets_corrupt_latest_earlier_restore_and_authenticated_b
                         "a1",
                         synthetic_png(b"\0\0\xff\xff"),
                         version=1,
+                        custom=LATER_COLORS,
                     )
                     assert changed["version"] == 2
                     assert changed["logo"]["sha256"] != expected["a1"]["logo"]["sha256"]
@@ -192,11 +209,15 @@ def test_real_snapshot_assets_corrupt_latest_earlier_restore_and_authenticated_b
             assert {p["location_id"]: p["logo_sha256"] for p in earlier_manifest["profiles"]} == {
                 location: profile["logo"]["sha256"] for location, profile in expected.items()
             }
+            assert {
+                p["location_id"]: p["custom_palette"] for p in earlier_manifest["profiles"]
+            } == {"a1": COLORS, "a2": None, "b1": None}
             latest = branding.create_branding_bundle(
                 source_url, tmp_path / "latest", asset_root=source_assets
             )
             latest_manifest = branding.verify_branding_bundle(latest)["manifest"]
             damaged = next(row for row in latest_manifest["profiles"] if row["location_id"] == "a1")
+            assert damaged["custom_palette"] == LATER_COLORS
             namespace = hashlib.sha256(damaged["organization_id"].encode()).hexdigest()
             damaged_path = latest / "assets" / namespace / damaged["logo_key"]
             damaged_path.write_bytes(b"synthetic corrupt latest image")
@@ -284,6 +305,15 @@ def test_real_snapshot_assets_corrupt_latest_earlier_restore_and_authenticated_b
                     )
                     assert response.status_code == 200, response.text
                     actual = response.json()
+                    versioned = restored_client.get(
+                        f"/api/v2/locations/{location}/branding", headers=fresh[org]
+                    )
+                    assert versioned.status_code == 200
+                    assert versioned.json() == {
+                        "schema_version": 2,
+                        "profile": actual,
+                        "custom_palette": COLORS if location == "a1" else None,
+                    }
                     assert actual["logo_state"] == "available"
                     assert actual["dataset_incarnation"] != original["dataset_incarnation"]
                     assert {k: v for k, v in actual.items() if k != "dataset_incarnation"} == {

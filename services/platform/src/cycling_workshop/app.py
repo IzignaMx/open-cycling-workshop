@@ -15,6 +15,7 @@ from cycling_workshop.api.schemas import HealthReadyResponse, HealthUnavailableR
 from cycling_workshop.bicycles.router import router as bicycles_router
 from cycling_workshop.branding.http import BrandingBodyLimit, branding_path
 from cycling_workshop.branding.router import router as branding_router
+from cycling_workshop.branding.router import router_v2 as branding_router_v2
 from cycling_workshop.customers.router import router as customers_router
 from cycling_workshop.db.registry import register_models
 from cycling_workshop.db.schema_revision import MINIMUM_SCHEMA_REVISION, schema_revision_problem
@@ -152,6 +153,7 @@ def create_app(
     app.include_router(identity_router)
     app.include_router(administration_router)
     app.include_router(branding_router)
+    app.include_router(branding_router_v2)
     app.include_router(customers_router)
     app.include_router(bicycles_router)
     app.include_router(service_orders_router)

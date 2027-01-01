@@ -2,6 +2,20 @@ schema: 1
 
 current_checkpoint: inventory_shop_workshop_plan_20261127
 
+custom_palette_backend_candidate_20270101:
+  status: partial
+  evidence: docs/10-spec-development/2027-01-01-custom-palette-persistence.md
+  base: 3a2381f53650ba5546618e795ebf8d81fa94d9e5
+  scope: versioned_branding_v2_api_one_cas_revision_0015_schema_and_format2_backup
+  requirements: [FR-WL-001, FR-WL-006, ACC-009]
+  local_focus: 397_passed_29_postgresql_skips_zero_failures
+  red_controls: 14_api_missing_v2_and_manifest_v1_then_green
+  local_static: ruff_mypy_repository_openapi_and_generated_types_pass
+  postgres: exact_hosted_concurrency_migration_and_recovery_pending
+  frontend_admission: not_implemented_in_this_increment
+  release: V0.1_partial
+  deployment: not_performed
+
 custom_palette_preview_20270101:
   status: partial
   evidence: docs/10-spec-development/2027-01-01-workshop-custom-palette-proposal.md

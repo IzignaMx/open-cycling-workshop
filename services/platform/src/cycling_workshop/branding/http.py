@@ -11,7 +11,11 @@ from cycling_workshop.branding.schemas import BODY_LIMIT
 def branding_path(path: str) -> bool:
     parts = path.rstrip("/").split("/")
     return (
-        len(parts) >= 6 and parts[:4] == ["", "api", "v1", "locations"] and parts[5] == "branding"
+        len(parts) >= 6
+        and parts[:2] == ["", "api"]
+        and parts[2] in ("v1", "v2")
+        and parts[3] == "locations"
+        and parts[5] == "branding"
     )
 
 

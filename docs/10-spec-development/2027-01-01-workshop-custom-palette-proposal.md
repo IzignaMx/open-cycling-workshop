@@ -104,3 +104,7 @@ legacy writes. A new response shape must not be injected into existing closed
 v1 cache entries. Only apply stored custom colors to a user who inherits the
 workshop palette after verified profile admission. No data migration or service
 runtime work is included in B0.
+
+Backend candidate for the versioned contract and asset-aware recovery is specified
+separately in [custom palette persistence](2027-01-01-custom-palette-persistence.md).
+That candidate does not yet connect the editor to v2 or apply stored colors.
