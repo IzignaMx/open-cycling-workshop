@@ -1059,6 +1059,55 @@ body {
     font-size: 1rem;
   }
 }
+/* Shared brand treatment: stronger visual identity from admitted palette
+   tokens only. The operational status colors and theme layouts stay separate. */
+.workshop-shell[data-branding='shared'] .workshop-navigation {
+  border-block-start: 5px solid var(--ocwp-color-accent);
+}
+.workshop-shell[data-branding='shared'] .workshop-logo {
+  width: 208px;
+  height: 96px;
+  padding: 6px;
+  border-color: var(--ocwp-color-control-border);
+  border-radius: var(--ocwp-radius-sm);
+}
+.workshop-shell[data-branding='shared'] .workshop-heading {
+  padding: 20px 24px;
+  background: var(--ocwp-color-surface);
+  border: 1px solid var(--ocwp-color-border);
+  border-inline-start: 5px solid var(--ocwp-color-accent);
+  border-radius: var(--ocwp-radius-md);
+}
+.workshop-attribution {
+  margin-block-start: 16px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid currentColor;
+}
+@media (min-width: 1024px) {
+  .workshop-shell[data-branding='shared']:not([data-theme='plano']) .workshop-identity {
+    display: grid;
+    justify-items: start;
+  }
+}
+@media (max-width: 1023px) {
+  .workshop-shell[data-branding='shared'] .workshop-logo {
+    width: 120px;
+    height: 72px;
+  }
+  .workshop-shell[data-branding='shared'] .workshop-identity {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 639px) {
+  .workshop-shell[data-branding='shared'] .workshop-logo {
+    width: 104px;
+    height: 60px;
+  }
+  .workshop-shell[data-branding='shared'] .workshop-heading {
+    padding: 16px;
+  }
+}
+
 @media (forced-colors: active) {
   .logo-image[data-logo-backing] {
     border-color: CanvasText;
