@@ -79,7 +79,8 @@ build does not prove offline operation, and a backup is incomplete without resto
 ### 1. Understand the project
 
 - **Workshop operators:** start with the capability table and real captures above.
-  Identify your device, local connectivity and required offline workflows.
+  Identify your device, local connectivity and required offline workflows. See the
+  [workshop branding and onboarding guide](docs/07-operations/2027-01-01-workshop-branding-onboarding.md).
 - **Implementers:** read the [local runtime guide](docs/07-operations/2026-10-14-local-runtime.md)
   and [backup/restore procedure](docs/07-operations/2026-10-14-backup-restore.md).
   Installation is an explicitly reviewed operation, not a README one-liner.
