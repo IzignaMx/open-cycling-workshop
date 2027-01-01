@@ -117,3 +117,15 @@ over the shell's input selector. Keep the existing browser assertions and
 add explicit single-editor and single-preview counts after conflict recovery.
 The inventory expiry repetition was skipped after the failing direct suite;
 the complete qualification gate must run again unchanged.
+
+The subsequent CI run 53169201337 was cancelled during the direct browser suite.
+Its retained log nevertheless confirms the 46.796875 px measurement twice;
+the first selector correction tied the global shell rule for specificity,
+and the production CSS bundle emitted the global rule later. The editor
+conflict case progressed without a duplicate-element failure before
+cancellation, but the entire run remains unqualified. Have the shell
+input/summary rules consume an inherited minimum-height variable (default
+44 px), set 48 px only inside the preview, and retain the existing 56 px
+workshop-density and coarse-pointer rules. Remove the competing selector.
+Require all seven preview controls to meet the touch threshold in the
+existing desktop/mobile browser test, keeping all other gates unchanged.

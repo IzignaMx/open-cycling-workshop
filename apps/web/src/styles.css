@@ -331,7 +331,7 @@ body {
 .workshop-shell textarea {
   width: 100%;
   min-width: 0;
-  min-height: 44px;
+  min-height: var(--ocwp-control-min-height, 44px);
   border: 1px solid var(--ocwp-color-control-border);
   border-radius: var(--ocwp-radius-sm);
   background: var(--ocwp-color-surface);
@@ -363,7 +363,7 @@ body {
 }
 .workshop-shell summary {
   cursor: pointer;
-  min-height: 44px;
+  min-height: var(--ocwp-control-min-height, 44px);
   padding: 10px 0;
   font-weight: 650;
 }

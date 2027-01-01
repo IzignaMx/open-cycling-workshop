@@ -401,7 +401,13 @@ test('per-location brands converge to a second user without changing operational
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       ).toBe(true)
-      expect((await primary.boundingBox())!.height).toBeGreaterThanOrEqual(48)
+      const previewControls = page.locator(
+        '.custom-palette-preview :is(input, select, button, summary)',
+      )
+      await expect(previewControls).toHaveCount(7)
+      for (const control of await previewControls.all()) {
+        expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(48)
+      }
       const accessibility = await new AxeBuilder({ page })
         .include('.custom-palette-preview')
         .analyze()

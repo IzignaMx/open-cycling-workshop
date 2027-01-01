@@ -71,6 +71,7 @@
 }
 
 .custom-palette-preview {
+  --ocwp-control-min-height: 48px;
   margin-block: 1.5rem 0;
   padding: 1rem;
   border: 1px solid var(--ocwp-color-control-border, #65776e);
@@ -126,11 +127,4 @@
 }
 .custom-palette-chip {
   border: 1px solid currentColor;
-}
-
-/* Match the preview's touch target contract despite shell input specificity. */
-.workshop-shell .custom-palette-preview input[type='text'],
-.workshop-shell .custom-palette-preview select,
-.workshop-shell .custom-palette-preview button {
-  min-height: 48px;
 }
