@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Overlay for validating a future bundle of already loaded images.
+# Use with docker-compose.local.yml, never as a standalone install.
+# Keep the reset on each service: YAML aliases can retain the inherited build.
+services:
+  postgres:
+    image: ${OCWP_BUNDLE_POSTGRES_IMAGE:?set the loaded postgres image}
+    pull_policy: never
+  migrate:
+    build: !reset null
+    image: ${OCWP_BUNDLE_PLATFORM_IMAGE:?set the loaded platform image}
+    pull_policy: never
+  branding-assets-init:
+    build: !reset null
+    image: ${OCWP_BUNDLE_PLATFORM_IMAGE:?set the loaded platform image}
+    pull_policy: never
+  api:
+    build: !reset null
+    image: ${OCWP_BUNDLE_PLATFORM_IMAGE:?set the loaded platform image}
+    pull_policy: never
+  worker:
+    build: !reset null
+    image: ${OCWP_BUNDLE_PLATFORM_IMAGE:?set the loaded platform image}
+    pull_policy: never
+  bootstrap:
+    build: !reset null
+    image: ${OCWP_BUNDLE_PLATFORM_IMAGE:?set the loaded platform image}
+    pull_policy: never
+  edge:
+    build: !reset null
+    image: ${OCWP_BUNDLE_WEB_IMAGE:?set the loaded web image}
+    pull_policy: never
+  operations:
+    build: !reset null
+    image: ${OCWP_BUNDLE_OPERATIONS_IMAGE:?set the loaded operations image}
+    pull_policy: never
+  operations-restore:
+    build: !reset null
+    image: ${OCWP_BUNDLE_OPERATIONS_IMAGE:?set the loaded operations image}
+    pull_policy: never
