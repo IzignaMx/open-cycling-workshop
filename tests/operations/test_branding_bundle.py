@@ -42,6 +42,7 @@ def snapshot() -> dict[str, object]:
                 "version": 2,
                 "display_name": "Synthetic workshop",
                 "palette_id": "bosque",
+                "custom_palette": None,
                 "logo_key": None,
                 "logo_sha256": None,
                 "logo_byte_count": None,
@@ -144,7 +145,7 @@ def test_closed_manifest_refuses_invalid_before_pg_commands(
 def test_manifest_rejects_duplicate_keys(bundle: Path) -> None:
     path = bundle / branding.MANIFEST_NAME
     raw = path.read_text()
-    path.write_text(raw.replace('"format_version": 1', '"format_version": 1, "format_version": 1'))
+    path.write_text(raw.replace('"format_version": 2', '"format_version": 2, "format_version": 2'))
     with pytest.raises(postgres.BackupError, match="manifest"):
         branding.verify_branding_bundle(bundle, runner=Runner())
 
@@ -1398,6 +1399,10 @@ def test_postgres_manifest_compatible_generations_stay_verifiable(
     path.write_text(json.dumps(manifest))
     outer = bundle / branding.MANIFEST_NAME
     value = json.loads(outer.read_text())
+    if generation == "legacy":
+        value["format_version"] = 1
+        for profile in value["profiles"]:
+            del profile["custom_palette"]
     value["postgres_manifest_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
     outer.write_text(json.dumps(value))
     runner = Runner()
@@ -1427,3 +1432,52 @@ def test_postgres_duplicate_keys_in_additive_metadata_are_rejected(
         postgres.verify_backup_bundle(bundle / "postgres", runner=runner)
     assert str(caught.value) == "backup manifest is invalid or unsupported"
     assert runner.calls == []
+
+
+def test_custom_palette_manifest_binds_canonical_values_and_refuses_missing_or_malformed(
+    bundle: Path,
+) -> None:
+    path = bundle / branding.MANIFEST_NAME
+    value = json.loads(path.read_text())
+    assert value["format_version"] == 2
+    colors = {
+        "primary": "#123ABC",
+        "secondary": "#234ABC",
+        "highlight": "#345ABC",
+        "trim": "#456ABC",
+    }
+    value["profiles"][0]["custom_palette"] = colors
+    path.write_text(json.dumps(value))
+    assert (
+        branding.verify_branding_bundle(bundle, runner=Runner())["manifest"]["profiles"][0][
+            "custom_palette"
+        ]
+        == colors
+    )
+    for bad in (
+        {"primary": "#123ABC"},
+        {**colors, "trim": "#ffffff"},
+        {**colors, "extra": "#FFFFFF"},
+        {**colors, "secondary": "url(a)"},
+    ):
+        value["profiles"][0]["custom_palette"] = bad
+        path.write_text(json.dumps(value))
+        runner = Runner()
+        with pytest.raises(postgres.BackupError, match="manifest"):
+            branding.verify_branding_bundle(bundle, runner=runner)
+        assert runner.calls == []
+    del value["profiles"][0]["custom_palette"]
+    path.write_text(json.dumps(value))
+    with pytest.raises(postgres.BackupError, match="manifest"):
+        branding.verify_branding_bundle(bundle, runner=Runner())
+
+
+def test_new_schema_does_not_admit_a_legacy_branding_manifest(bundle: Path) -> None:
+    path = bundle / branding.MANIFEST_NAME
+    value = json.loads(path.read_text())
+    value["format_version"] = 1
+    for profile in value["profiles"]:
+        del profile["custom_palette"]
+    path.write_text(json.dumps(value))
+    with pytest.raises(postgres.BackupError, match="format does not match"):
+        branding.verify_branding_bundle(bundle, runner=Runner())

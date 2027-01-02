@@ -1,12 +1,18 @@
-import type { BrandingLogoResponse, BrandingProfileResponse } from '@ocwp/api-client'
+import type {
+  BrandingLogoResponse,
+  BrandingProfileResponse,
+  BrandingProfileResponseV2,
+} from '@ocwp/api-client'
 import { PALETTES } from '../../personalization/catalog.js'
 import { isDatasetIncarnation } from '../../access-kernel/context.js'
+import { CUSTOM_SWATCHES, parseCustomSwatches } from '../../personalization/custom-palette.js'
 
 export const MAX_BRANDING_BODY_BYTES = 393216
 export const MAX_BRANDING_PNG_BYTES = 262144
-export type { BrandingPutRequest } from '@ocwp/api-client'
+export type { BrandingPutRequest, BrandingPutRequestV2 } from '@ocwp/api-client'
 export type BrandingLogo = BrandingLogoResponse
 export type BrandingProfile = BrandingProfileResponse
+export type BrandingProfileV2 = BrandingProfileResponseV2
 function invalid(): never {
   throw new Error('Invalid branding profile')
 }
@@ -176,7 +182,7 @@ async function parseLogo(
   if (digest !== logo.sha256) return invalid()
   return { ...logo, png_base64: encoded }
 }
-export async function parseBrandingProfile(value: unknown): Promise<BrandingProfile> {
+function checkBodySize(value: unknown): void {
   // Bound cached/constructed input as well as the streaming HTTP body's raw bytes.
   let serialized: string | undefined
   try {
@@ -190,6 +196,9 @@ export async function parseBrandingProfile(value: unknown): Promise<BrandingProf
     new TextEncoder().encode(serialized).byteLength > MAX_BRANDING_BODY_BYTES
   )
     return invalid()
+}
+export async function parseBrandingProfile(value: unknown): Promise<BrandingProfile> {
+  checkBodySize(value)
   const input = object(value, [
     'schema_version',
     'organization_id',
@@ -255,7 +264,7 @@ export async function parseBrandingProfile(value: unknown): Promise<BrandingProf
   }
   return { ...result, logo: logoState === 'none' ? null : await parseLogo(input.logo, logoState) }
 }
-export async function parseBrandingProfileJson(raw: string): Promise<BrandingProfile> {
+function parseJson(raw: string): unknown {
   if (
     typeof raw !== 'string' ||
     raw.length > MAX_BRANDING_BODY_BYTES ||
@@ -268,5 +277,32 @@ export async function parseBrandingProfileJson(raw: string): Promise<BrandingPro
   } catch {
     return invalid()
   }
-  return parseBrandingProfile(value)
+  return value
+}
+export async function parseBrandingProfileJson(raw: string): Promise<BrandingProfile> {
+  return parseBrandingProfile(parseJson(raw))
+}
+
+/** Wire v2 is closed and deliberately independent from the legacy v1 profile. */
+export async function parseBrandingProfileV2(value: unknown): Promise<BrandingProfileV2> {
+  checkBodySize(value)
+  const input = object(value, ['schema_version', 'profile', 'custom_palette'])
+  if (input.schema_version !== 2) return invalid()
+  const original = input.custom_palette
+  const palette = original === null ? null : parseCustomSwatches(original)
+  // The server stores and returns canonical uppercase RGB. Refuse rather than
+  // repair a noncanonical response, and never interpret missing data as clear.
+  if (
+    original !== null &&
+    (!palette ||
+      !CUSTOM_SWATCHES.every((key) => (original as Record<string, unknown>)[key] === palette[key]))
+  )
+    return invalid()
+  const profile = await parseBrandingProfile(input.profile)
+  if (profile.version === 0 && palette !== null) return invalid()
+  return { schema_version: 2, profile, custom_palette: palette }
+}
+
+export async function parseBrandingProfileV2Json(raw: string): Promise<BrandingProfileV2> {
+  return parseBrandingProfileV2(parseJson(raw))
 }

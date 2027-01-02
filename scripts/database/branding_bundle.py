@@ -83,6 +83,8 @@ MANIFEST_FIELDS = {
     "excludes",
 }
 DIGEST = re.compile(r"[a-f0-9]{64}")
+CUSTOM_SWATCHES = ("primary", "secondary", "highlight", "trim")
+RGB = re.compile(r"#[0-9A-F]{6}")
 
 
 def _require(condition: object) -> None:
@@ -106,7 +108,7 @@ def _timestamp(value: object) -> bool:
     return parsed.tzinfo is not None and parsed.utcoffset() is not None
 
 
-def _validate_snapshot(value: dict[str, Any]) -> None:
+def _validate_snapshot(value: dict[str, Any], *, format_version: int = 2) -> None:
     organizations, profiles = value["organizations"], value["profiles"]
     _require(isinstance(organizations, list) and len(organizations) <= MAX_ORGANIZATIONS)
     _require(isinstance(profiles, list) and len(profiles) <= MAX_PROFILES)
@@ -122,7 +124,17 @@ def _validate_snapshot(value: dict[str, Any]) -> None:
     _require(organization_ids == sorted(set(organization_ids)))
     profile_ids = []
     for profile in profiles:
-        _require(isinstance(profile, dict) and set(profile) == PROFILE_FIELDS)
+        fields = PROFILE_FIELDS | ({"custom_palette"} if format_version == 2 else set())
+        _require(isinstance(profile, dict) and set(profile) == fields)
+        if format_version == 2:
+            custom = profile["custom_palette"]
+            if custom is not None:
+                _require(isinstance(custom, dict) and set(custom) == set(CUSTOM_SWATCHES))
+                _require(
+                    all(
+                        isinstance(color, str) and RGB.fullmatch(color) for color in custom.values()
+                    )
+                )
         _require(profile["organization_id"] in organization_ids)
         _require(_identifier(profile["location_id"]) and _identifier(profile["updated_by"]))
         _require(type(profile["schema_version"]) is int and profile["schema_version"] == 1)
@@ -181,7 +193,8 @@ def _snapshot_metadata(connection: Connection) -> dict[str, Any]:
         for row in connection.execute(
             text(
                 "SELECT organization_id, location_id, schema_version, version, display_name, "
-                "palette_id, logo_key, logo_sha256, logo_byte_count, logo_width, logo_height, "
+                "palette_id, custom_primary, custom_secondary, custom_highlight, custom_trim, "
+                "logo_key, logo_sha256, logo_byte_count, logo_width, logo_height, "
                 "updated_at, updated_by FROM public.workshop_brand_profiles "
                 "ORDER BY organization_id, location_id LIMIT :limit"
             ),
@@ -189,6 +202,10 @@ def _snapshot_metadata(connection: Connection) -> dict[str, Any]:
         ).mappings()
     ]
     for profile in profiles:
+        swatches = {key: profile.pop(f"custom_{key}") for key in CUSTOM_SWATCHES}
+        profile["custom_palette"] = (
+            None if all(value is None for value in swatches.values()) else swatches
+        )
         when = profile["updated_at"]
         if not isinstance(when, datetime) or when.tzinfo is None:
             raise postgres.BackupError("branding snapshot timestamp is invalid")
@@ -330,13 +347,13 @@ def _manifest(directory: Path) -> dict[str, Any]:
     try:
         value = json.loads(raw, object_pairs_hook=_unique_pairs)
         _require(isinstance(value, dict) and set(value) == MANIFEST_FIELDS)
-        _require(type(value["format_version"]) is int and value["format_version"] == 1)
+        _require(type(value["format_version"]) is int and value["format_version"] in (1, 2))
         _require(value["scope"] == SCOPE and value["restore_tested"] is False)
         _require(value["excludes"] == EXCLUDES)
         _require(_timestamp(value["created_at"]))
         _require(isinstance(value["postgres_manifest_sha256"], str))
         _require(DIGEST.fullmatch(value["postgres_manifest_sha256"]))
-        _validate_snapshot(value)
+        _validate_snapshot(value, format_version=value["format_version"])
     except (ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError):
         raise postgres.BackupError("branding manifest is invalid or unsupported") from None
     return dict(value)
@@ -447,7 +464,7 @@ def create_branding_bundle(
         _new_directory(directory / "assets")
         _copy_assets(asset_root, directory / "assets", retained["profiles"])
         manifest = {
-            "format_version": 1,
+            "format_version": 2,
             "scope": SCOPE,
             "created_at": datetime.now(UTC).isoformat(),
             "postgres_manifest_sha256": hashlib.sha256(
@@ -487,6 +504,13 @@ def verify_branding_bundle(
                 _asset_bytes(directory / "assets", profile)
     _assert_trusted_archive(directory / "postgres" / postgres.DUMP_NAME)
     checked = postgres.verify_backup_bundle(directory / "postgres", runner=runner)
+    revisions = checked["manifest"]["database"]["schema_revisions"]
+    if (
+        not revisions
+        or any(not re.fullmatch(r"[0-9]{4}", revision) for revision in revisions)
+        or any((revision >= "0015") != (manifest["format_version"] == 2) for revision in revisions)
+    ):
+        raise postgres.BackupError("branding manifest format does not match backup schema")
     return {
         "status": "branding_integrity_checked_not_restored",
         "manifest": manifest,
@@ -574,6 +598,10 @@ def restore_branding_bundle(
         raise postgres.BackupError("asset target must be separate from the backup generation")
     checked = verify_branding_bundle(directory, runner=runner)
     manifest = checked["manifest"]
+    if checked["postgres_manifest"]["database"]["schema_revisions"] != postgres._schema_heads():
+        raise postgres.BackupError(
+            "backup schema does not match this release; use its matching recovery release"
+        )
     legacy_count = _confirm_legacy_cutover(
         manifest["organizations"], confirm_legacy_cutover, confirm_legacy_prerequisites
     )

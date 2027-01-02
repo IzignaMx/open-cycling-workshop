@@ -117,3 +117,50 @@ class BrandingProfileResponse(BaseModel):
         if not valid:
             raise ValueError("inconsistent branding state")
         return self
+
+
+Rgb = Annotated[str, Field(strict=True, min_length=7, max_length=7, pattern=r"^#[0-9a-fA-F]{6}$")]
+
+
+class CustomPalette(BaseModel):
+    """Exactly four RGB swatches; never arbitrary CSS or semantic colors."""
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True, frozen=True)
+    primary: Rgb
+    secondary: Rgb
+    highlight: Rgb
+    trim: Rgb
+
+    @field_validator("primary", "secondary", "highlight", "trim")
+    @classmethod
+    def canonical_rgb(cls, value: str) -> str:
+        return value.upper()
+
+
+class BrandingPutRequestV2(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    schema_version: Literal[2]
+    profile: BrandingPutRequest
+    custom_palette: CustomPalette | None
+
+    @field_validator("schema_version", mode="before")
+    @classmethod
+    def exact_version(cls, value: object) -> object:
+        if type(value) is not int:
+            raise ValueError("invalid schema version")
+        return value
+
+
+class BrandingProfileResponseV2(BaseModel):
+    """One revision, with the unchanged v1 profile as its preset projection."""
+
+    model_config = ConfigDict(extra="forbid")
+    schema_version: Literal[2]
+    profile: BrandingProfileResponse
+    custom_palette: CustomPalette | None
+
+    @model_validator(mode="after")
+    def coherent_revision(self) -> Self:
+        if self.profile.version == 0 and self.custom_palette is not None:
+            raise ValueError("default profile cannot have a custom palette")
+        return self

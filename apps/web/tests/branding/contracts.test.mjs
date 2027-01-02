@@ -160,3 +160,64 @@ test('pure composition inherits workshop palette/logo without modifying preferen
   assert.equal(resolvePresentation(personal, null, '').displayName, 'OCWP')
   assert.equal(resolvePresentation(personal, profile({ version: 0 }), 'Fallback').shared, false)
 })
+
+test('v2 closed envelope preserves the single profile revision and nullable canonical palette', async () => {
+  const { parseBrandingProfileV2, parseBrandingProfileV2Json } =
+    await import('../../.tmp-branding/src/features/branding/contracts.js')
+  const swatches = {
+    primary: '#123456',
+    secondary: '#AABBCC',
+    highlight: '#DD0011',
+    trim: '#0011EE',
+  }
+  const custom = { schema_version: 2, profile: withLogo(), custom_palette: swatches }
+  const preset = { schema_version: 2, profile: profile(), custom_palette: null }
+  const defaultValue = {
+    schema_version: 2,
+    profile: profile({ version: 0, palette_id: 'bosque', updated_at: null, updated_by: null }),
+    custom_palette: null,
+  }
+  for (const value of [custom, preset, defaultValue]) {
+    assert.deepEqual(await parseBrandingProfileV2(value), value)
+    assert.deepEqual(await parseBrandingProfileV2Json(JSON.stringify(value)), value)
+    await assert.rejects(parseBrandingProfile(value))
+  }
+})
+
+test('v2 refuses missing, noncanonical, contradictory and over-limit documents', async () => {
+  const { parseBrandingProfileV2, parseBrandingProfileV2Json } =
+    await import('../../.tmp-branding/src/features/branding/contracts.js')
+  const swatches = {
+    primary: '#123456',
+    secondary: '#AABBCC',
+    highlight: '#DD0011',
+    trim: '#0011EE',
+  }
+  const valid = { schema_version: 2, profile: profile(), custom_palette: swatches }
+  for (const value of [
+    profile(),
+    { ...valid, schema_version: '2' },
+    { ...valid, custom_palette: undefined },
+    { ...valid, extra: true },
+    { ...valid, custom_palette: { ...swatches, primary: '#aabbcc' } },
+    { ...valid, custom_palette: { ...swatches, primary: 'url(https://evil.test)' } },
+    { ...valid, custom_palette: { ...swatches, trim: undefined } },
+    { ...valid, custom_palette: { ...swatches, extra: '#000000' } },
+    { ...valid, profile: profile({ location_id: null }) },
+    { ...valid, profile: withLogo({ logo: { ...withLogo().logo, sha256: 'a'.repeat(64) } }) },
+    {
+      ...valid,
+      profile: profile({ version: 0, palette_id: 'bosque', updated_at: null, updated_by: null }),
+    },
+  ])
+    await assert.rejects(async () => parseBrandingProfileV2(value), {
+      message: 'Invalid branding profile',
+    })
+  await assert.rejects(
+    async () => parseBrandingProfileV2Json(' '.repeat(MAX_BRANDING_BODY_BYTES + 1)),
+    { message: 'Invalid branding profile' },
+  )
+  await assert.rejects(async () =>
+    parseBrandingProfileV2({ ...valid, extra: 'a'.repeat(MAX_BRANDING_BODY_BYTES) }),
+  )
+})

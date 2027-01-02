@@ -170,7 +170,7 @@ def test_empty_upgrade_has_generated_dialect_schema(identity_migration_database)
         for constraint in inspect(engine).get_check_constraints("quote_operations")
     }
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0014"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0015"
 
 
 def test_seeded_upgrade_preserves_bytes_and_regenerates_counts(identity_migration_database):

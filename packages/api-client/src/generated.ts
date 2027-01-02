@@ -99,11 +99,23 @@ export interface BrandingProfileResponse {
   version: number
 }
 
+export interface BrandingProfileResponseV2 {
+  custom_palette: CustomPalette | null
+  profile: BrandingProfileResponse
+  schema_version: 2
+}
+
 export interface BrandingPutRequest {
   display_name: string
   expected_version: number
   logo_png_base64: string | null
   palette_id: "bosque" | "arcilla" | "tinta" | "cobalto" | "petroleo" | "indigo" | "malva" | "frambuesa" | "jade" | "lima" | "hielo" | "lavanda"
+}
+
+export interface BrandingPutRequestV2 {
+  custom_palette: CustomPalette | null
+  profile: BrandingPutRequest
+  schema_version: 2
 }
 
 export interface ChangeItemResponse {
@@ -161,6 +173,13 @@ export interface CurrentUserResponse {
   location_id: string | null
   organization_id: string
   user_id: string
+}
+
+export interface CustomPalette {
+  highlight: string
+  primary: string
+  secondary: string
+  trim: string
 }
 
 export interface CustomerCreateRequest {

@@ -1,11 +1,15 @@
 import {
   MAX_BRANDING_BODY_BYTES,
   parseBrandingProfileJson,
+  parseBrandingProfileV2Json,
   isNormalizedBrandingName,
   type BrandingProfile,
   type BrandingPutRequest,
+  type BrandingProfileV2,
+  type BrandingPutRequestV2,
 } from './contracts.js'
 import { PALETTES } from '../../personalization/catalog.js'
+import { CUSTOM_SWATCHES, parseCustomSwatches } from '../../personalization/custom-palette.js'
 
 export interface BrandingCapture {
   readonly token: string
@@ -31,14 +35,69 @@ const validId = (value: string) => !!value && value.length <= 36 && !value.inclu
 const safeCodes = new Set([
   'stale_branding_version',
   'branding_conflict',
+  'branding_upgrade_required',
   'branding_denied',
   'validation_error',
   'branding_busy',
   'branding_storage_unavailable',
   'client_upgrade_required',
 ])
-export function createBrandingTransport(options: { apiRealm: string; fetch: typeof fetch }) {
-  const realm = new URL(options.apiRealm)
+interface TransportOptions {
+  apiRealm: string
+  fetch: typeof fetch
+}
+interface VersionContract<Put, Reply> {
+  version: 1 | 2
+  prepare(payload: Put): Put
+  putProfile(payload: Put): BrandingPutRequest
+  parseReply(raw: string): Promise<Reply>
+  replyProfile(reply: Reply): BrandingProfile
+  matchesExtra(reply: Reply, payload: Put): boolean
+}
+function prepareV1(payload: BrandingPutRequest): BrandingPutRequest {
+  if (
+    !payload ||
+    typeof payload !== 'object' ||
+    Array.isArray(payload) ||
+    Object.keys(payload).sort().join(',') !==
+      'display_name,expected_version,logo_png_base64,palette_id' ||
+    !Number.isSafeInteger(payload.expected_version) ||
+    payload.expected_version < 0 ||
+    payload.expected_version >= Number.MAX_SAFE_INTEGER ||
+    typeof payload.display_name !== 'string' ||
+    !isNormalizedBrandingName(payload.display_name.normalize('NFC').trim()) ||
+    !PALETTES.some((p) => p.id === payload.palette_id) ||
+    (payload.logo_png_base64 !== null && typeof payload.logo_png_base64 !== 'string')
+  )
+    fail('invalid_request')
+  return payload
+}
+function prepareV2(payload: BrandingPutRequestV2): BrandingPutRequestV2 {
+  if (
+    !payload ||
+    typeof payload !== 'object' ||
+    Array.isArray(payload) ||
+    Object.keys(payload).sort().join(',') !== 'custom_palette,profile,schema_version' ||
+    payload.schema_version !== 2
+  )
+    fail('invalid_request')
+  const profile = prepareV1(payload.profile)
+  const custom = payload.custom_palette
+  const palette = custom === null ? null : parseCustomSwatches(custom)
+  if (custom !== null && !palette) return fail('invalid_request')
+  return { schema_version: 2, profile, custom_palette: palette }
+}
+
+function createVersionedBrandingTransport<Put, Reply>(
+  options: TransportOptions,
+  contract: VersionContract<Put, Reply>,
+) {
+  let realm: URL
+  try {
+    realm = new URL(options.apiRealm)
+  } catch {
+    return fail('invalid_request')
+  }
   if (
     realm.href !== options.apiRealm ||
     realm.username ||
@@ -49,11 +108,15 @@ export function createBrandingTransport(options: { apiRealm: string; fetch: type
     !['http:', 'https:'].includes(realm.protocol)
   )
     fail('invalid_request')
+  // V2 is derived solely from the admitted canonical v1 realm. Do not accept
+  // a caller-supplied alternate v2 destination, nor negotiate by retrying.
+  if (contract.version === 2 && realm.pathname !== '/api/v1') fail('invalid_request')
+  const apiRealm = contract.version === 2 ? new URL('/api/v2', realm.origin).href : realm.href
   async function request(
     source: BrandingCapture,
     method: 'GET' | 'PUT',
-    payload?: BrandingPutRequest,
-  ): Promise<BrandingProfile> {
+    document?: Put,
+  ): Promise<Reply> {
     const captured = {
       token: source.token,
       organizationId: source.organizationId,
@@ -73,30 +136,20 @@ export function createBrandingTransport(options: { apiRealm: string; fetch: type
       /\s/.test(captured.token)
     )
       fail('invalid_request')
-    if (
-      payload &&
-      (Object.keys(payload).sort().join(',') !==
-        'display_name,expected_version,logo_png_base64,palette_id' ||
-        !Number.isSafeInteger(payload.expected_version) ||
-        payload.expected_version < 0 ||
-        payload.expected_version >= Number.MAX_SAFE_INTEGER ||
-        typeof payload.display_name !== 'string' ||
-        !isNormalizedBrandingName(payload.display_name.normalize('NFC').trim()) ||
-        !PALETTES.some((p) => p.id === payload.palette_id) ||
-        (payload.logo_png_base64 !== null && typeof payload.logo_png_base64 !== 'string'))
-    )
-      fail('invalid_request')
+    if (method === 'PUT' && document === undefined) return fail('invalid_request')
+    const payload = document === undefined ? undefined : contract.prepare(document)
+    const putProfile = payload === undefined ? undefined : contract.putProfile(payload)
     const serialized = payload === undefined ? undefined : JSON.stringify(payload)
     if (serialized && new TextEncoder().encode(serialized).length > MAX_BRANDING_BODY_BYTES)
       fail('invalid_request')
-    const url = `${options.apiRealm}/locations/${encodeURIComponent(captured.locationId)}/branding`
+    const url = `${apiRealm}/locations/${encodeURIComponent(captured.locationId)}/branding`
     if (new URL(url).href !== url) fail('invalid_request')
     const abort = new AbortController()
     const forward = () => abort.abort()
     captured.signal?.addEventListener('abort', forward, { once: true })
     let timer: ReturnType<typeof setTimeout> | undefined
     let response: Response | undefined
-    const work = async (): Promise<BrandingProfile> => {
+    const work = async (): Promise<Reply> => {
       try {
         response = await options.fetch.call(globalThis, url, {
           method,
@@ -184,12 +237,13 @@ export function createBrandingTransport(options: { apiRealm: string; fetch: type
         }
         return fail(code, response.status)
       }
-      let profile: BrandingProfile
+      let reply: Reply
       try {
-        profile = await parseBrandingProfileJson(raw)
+        reply = await contract.parseReply(raw)
       } catch {
         return fail()
       }
+      const profile = contract.replyProfile(reply)
       if (!current()) return fail('stale_request')
       if (
         profile.organization_id !== captured.organizationId ||
@@ -199,14 +253,16 @@ export function createBrandingTransport(options: { apiRealm: string; fetch: type
       )
         return fail()
       if (
-        payload &&
-        (profile.version !== payload.expected_version + 1 ||
-          profile.display_name !== payload.display_name.normalize('NFC').trim() ||
-          profile.palette_id !== payload.palette_id ||
-          profile.logo_state !== (payload.logo_png_base64 === null ? 'none' : 'available'))
+        payload !== undefined &&
+        putProfile &&
+        (profile.version !== putProfile.expected_version + 1 ||
+          profile.display_name !== putProfile.display_name.normalize('NFC').trim() ||
+          profile.palette_id !== putProfile.palette_id ||
+          profile.logo_state !== (putProfile.logo_png_base64 === null ? 'none' : 'available') ||
+          !contract.matchesExtra(reply, payload))
       )
         return fail()
-      return profile
+      return reply
     }
     try {
       return await Promise.race([
@@ -230,8 +286,36 @@ export function createBrandingTransport(options: { apiRealm: string; fetch: type
   }
   return Object.freeze({
     read: (source: BrandingCapture) => request(source, 'GET'),
-    save: (source: BrandingCapture, payload: BrandingPutRequest) =>
+    save: (source: BrandingCapture, payload: Put) =>
       request(source, 'PUT', structuredClone(payload)),
   })
 }
+export function createBrandingTransport(options: TransportOptions) {
+  return createVersionedBrandingTransport<BrandingPutRequest, BrandingProfile>(options, {
+    version: 1,
+    prepare: prepareV1,
+    putProfile: (value) => value,
+    parseReply: parseBrandingProfileJson,
+    replyProfile: (value) => value,
+    matchesExtra: () => true,
+  })
+}
 export type BrandingTransport = ReturnType<typeof createBrandingTransport>
+
+/** Explicit v2 transport. Connecting it requires a separately verified capability. */
+export function createBrandingTransportV2(options: TransportOptions) {
+  return createVersionedBrandingTransport<BrandingPutRequestV2, BrandingProfileV2>(options, {
+    version: 2,
+    prepare: prepareV2,
+    putProfile: (value) => value.profile,
+    parseReply: parseBrandingProfileV2Json,
+    replyProfile: (value) => value.profile,
+    matchesExtra: (value, payload) => {
+      const actual = value.custom_palette
+      const expected = payload.custom_palette
+      if (actual === null || expected === null) return actual === expected
+      return CUSTOM_SWATCHES.every((key) => actual[key] === expected[key])
+    },
+  })
+}
+export type BrandingTransportV2 = ReturnType<typeof createBrandingTransportV2>

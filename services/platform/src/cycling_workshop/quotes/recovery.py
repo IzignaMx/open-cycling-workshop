@@ -56,7 +56,7 @@ def validate_recovered_quotes(session: Session, organization_id: str) -> None:
         ):
             raise QuoteIntegrityError("stored quote history is invalid")
         return
-    if revision not in ("0012", "0013", "0014"):
+    if revision not in ("0012", "0013", "0014", "0015"):
         raise ApiError(409, "cutover_schema_incompatible", "qualified cutover schema required")
     lineage = QuoteLineageRecord
     # Scalar existence probes cannot hydrate malformed or oversized JSON.

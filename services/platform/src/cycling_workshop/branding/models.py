@@ -17,6 +17,23 @@ def _digest_check() -> str:
     return f"logo_sha256 IS NULL OR (length(logo_sha256) = 64 AND {remaining} = '')"
 
 
+_CUSTOM_COLUMNS = ("custom_primary", "custom_secondary", "custom_highlight", "custom_trim")
+
+
+def _custom_palette_check() -> str:
+    absent = " AND ".join(f"{column} IS NULL" for column in _CUSTOM_COLUMNS)
+    conditions = []
+    for column in _CUSTOM_COLUMNS:
+        remaining = f"substr({column}, 2)"
+        for char in "0123456789ABCDEF":
+            remaining = f"replace({remaining}, '{char}', '')"
+        conditions.append(
+            f"{column} IS NOT NULL AND length({column}) = 7 "
+            f"AND substr({column}, 1, 1) = '#' AND {remaining} = ''"
+        )
+    return f"({absent}) OR ({' AND '.join(conditions)})"
+
+
 class WorkshopBrandProfileRecord(Base):
     __tablename__ = "workshop_brand_profiles"
     __table_args__ = (
@@ -57,6 +74,7 @@ class WorkshopBrandProfileRecord(Base):
         CheckConstraint(
             "logo_height IS NULL OR logo_height BETWEEN 1 AND 512", name="ck_branding_logo_height"
         ),
+        CheckConstraint(_custom_palette_check(), name="ck_branding_custom_palette"),
         CheckConstraint(_digest_check(), name="ck_branding_logo_digest"),
         CheckConstraint(
             "logo_key IS NULL OR logo_key = substr(logo_sha256, 1, 2) || '/' || logo_sha256",
@@ -69,6 +87,10 @@ class WorkshopBrandProfileRecord(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     display_name: Mapped[str] = mapped_column(String(160), nullable=False)
     palette_id: Mapped[str] = mapped_column(String(16), nullable=False)
+    custom_primary: Mapped[str | None] = mapped_column(String(7), nullable=True)
+    custom_secondary: Mapped[str | None] = mapped_column(String(7), nullable=True)
+    custom_highlight: Mapped[str | None] = mapped_column(String(7), nullable=True)
+    custom_trim: Mapped[str | None] = mapped_column(String(7), nullable=True)
     logo_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
     logo_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     logo_byte_count: Mapped[int | None] = mapped_column(Integer, nullable=True)

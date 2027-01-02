@@ -670,6 +670,37 @@
         "title": "BrandingProfileResponse",
         "type": "object"
       },
+      "BrandingProfileResponseV2": {
+        "additionalProperties": false,
+        "description": "One revision, with the unchanged v1 profile as its preset projection.",
+        "properties": {
+          "custom_palette": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomPalette"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile": {
+            "$ref": "#/components/schemas/BrandingProfileResponse"
+          },
+          "schema_version": {
+            "const": 2,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "profile",
+          "custom_palette"
+        ],
+        "title": "BrandingProfileResponseV2",
+        "type": "object"
+      },
       "BrandingPutRequest": {
         "additionalProperties": false,
         "properties": {
@@ -723,6 +754,36 @@
           "logo_png_base64"
         ],
         "title": "BrandingPutRequest",
+        "type": "object"
+      },
+      "BrandingPutRequestV2": {
+        "additionalProperties": false,
+        "properties": {
+          "custom_palette": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomPalette"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile": {
+            "$ref": "#/components/schemas/BrandingPutRequest"
+          },
+          "schema_version": {
+            "const": 2,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "profile",
+          "custom_palette"
+        ],
+        "title": "BrandingPutRequestV2",
         "type": "object"
       },
       "ChangeItemResponse": {
@@ -1038,6 +1099,48 @@
           "capabilities"
         ],
         "title": "CurrentUserResponse",
+        "type": "object"
+      },
+      "CustomPalette": {
+        "additionalProperties": false,
+        "description": "Exactly four RGB swatches; never arbitrary CSS or semantic colors.",
+        "properties": {
+          "highlight": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Highlight",
+            "type": "string"
+          },
+          "primary": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Primary",
+            "type": "string"
+          },
+          "secondary": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Secondary",
+            "type": "string"
+          },
+          "trim": {
+            "maxLength": 7,
+            "minLength": 7,
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Trim",
+            "type": "string"
+          }
+        },
+        "required": [
+          "primary",
+          "secondary",
+          "highlight",
+          "trim"
+        ],
+        "title": "CustomPalette",
         "type": "object"
       },
       "CustomerCreateRequest": {
@@ -6097,6 +6200,168 @@
         "summary": "Roles V2",
         "tags": [
           "administration"
+        ]
+      }
+    },
+    "/api/v2/locations/{location_id}/branding": {
+      "get": {
+        "operationId": "read_branding_v2_api_v2_locations__location_id__branding_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "maxLength": 36,
+              "minLength": 1,
+              "pattern": "^[^\\x00]*$",
+              "title": "Location Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-OCWP-Write-Protocol",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Ocwp-Write-Protocol"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandingProfileResponseV2"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Branding V2",
+        "tags": [
+          "branding"
+        ]
+      },
+      "put": {
+        "operationId": "put_branding_v2_api_v2_locations__location_id__branding_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "maxLength": 36,
+              "minLength": 1,
+              "pattern": "^[^\\x00]*$",
+              "title": "Location Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-OCWP-Write-Protocol",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Ocwp-Write-Protocol"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrandingPutRequestV2"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandingProfileResponseV2"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Branding V2",
+        "tags": [
+          "branding"
         ]
       }
     },

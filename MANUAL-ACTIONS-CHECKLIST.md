@@ -1,5 +1,23 @@
 # Open Cycling Workshop Platform · Manual Actions & Blockers Checklist
 
+## 2027-01-01 · Custom palette backend candidate
+
+- [x] Implement a strictly versioned v2 API with one shared profile revision,
+      additive migration 0015 and exact swatch comparison in format-2 branding
+      backups; guard old v1 writes while custom colors exist.
+- [x] Local focused tests: 397 passed, 29 PostgreSQL-dependent skips. No
+      qualification of a real database, installation or production.
+- [ ] Verify the exact candidate through hosted PostgreSQL concurrency,
+      migration, asset-aware restore and full CI. Confirm no regression in
+      quote/adoption/recovery/readiness gates.
+- [x] Prepare strict client v2 parser and explicit same-origin versioned transport;
+      seven regressions failed on the exact base, 18 focused tests passed on the candidate.
+      No live negotiation, runtime or editor wiring is enabled.
+- [ ] Connect the v2 editor and admitted offline cache to the operational shell;
+      verify legacy-client behavior and explicit mixed-server rollout fences
+      before deployment. See the
+      [backend specification](docs/10-spec-development/2027-01-01-custom-palette-persistence.md).
+
 ## 2027-01-01 · Custom palette preview
 
 - [x] Build a non-submitting light/dark palette preview with closed RGB input,

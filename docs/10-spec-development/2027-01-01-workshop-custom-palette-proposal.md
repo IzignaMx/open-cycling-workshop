@@ -139,3 +139,14 @@ types, without changing the runtime behavior or the shim. Publish the two
 synthetic 1440/320 preview PNGs in a compact additional CI artifact after
 the direct suite succeeds; retain the complete browser artifacts and all
 qualification gates. A green full run and visual inspection are still required.
+
+CI 53182166223 completed the full qualification successfully on the
+preview merge candidate, including the direct browser suite, offline typecheck,
+and the qualification verifier. The two synthetic screenshots were reviewed
+at their native viewport widths; no clipped controls or horizontal overflow
+were observed. The preview was merged into main. This does not qualify
+the separately staged persistence and client-admission work.
+
+Backend candidate for the versioned contract and asset-aware recovery is specified
+separately in [custom palette persistence](2027-01-01-custom-palette-persistence.md).
+That candidate does not yet connect the editor to v2 or apply stored colors.

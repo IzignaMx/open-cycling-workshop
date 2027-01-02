@@ -12,7 +12,7 @@ from sqlalchemy.engine import Connection
 # refused. One at or past it is accepted by policy: Phase 7 expands migrations before the new
 # build starts, but nothing here proves that this build works on a newer schema.
 # tests/db/test_schema_revision.py fails when a migration is added without raising this value.
-MINIMUM_SCHEMA_REVISION = "0014"
+MINIMUM_SCHEMA_REVISION = "0015"
 
 _REVISION_ID = re.compile(r"[0-9]{4}")
 

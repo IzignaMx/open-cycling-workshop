@@ -25,7 +25,10 @@ from cycling_workshop.branding.schemas import (
     BODY_LIMIT,
     BrandingLogoResponse,
     BrandingProfileResponse,
+    BrandingProfileResponseV2,
     BrandingPutRequest,
+    BrandingPutRequestV2,
+    CustomPalette,
     PaletteId,
     normalize_display_name,
 )
@@ -47,11 +50,41 @@ def decode_logo(payload: BrandingPutRequest) -> CanonicalLogo | None:
         raise ApiError(503, "logo_decoder_unavailable", "logo decoder unavailable") from exc
 
 
+def _custom_palette(profile: WorkshopBrandProfileRecord | None) -> CustomPalette | None:
+    if profile is None:
+        return None
+    swatches = {
+        "primary": profile.custom_primary,
+        "secondary": profile.custom_secondary,
+        "highlight": profile.custom_highlight,
+        "trim": profile.custom_trim,
+    }
+    if all(value is None for value in swatches.values()):
+        return None
+    try:
+        palette = CustomPalette.model_validate(swatches)
+    except ValueError:
+        raise ApiError(503, "branding_unavailable", "branding profile unavailable") from None
+    if palette.model_dump() != swatches:
+        raise ApiError(503, "branding_unavailable", "branding profile unavailable")
+    return palette
+
+
+def _versioned(
+    profile: BrandingProfileResponse, palette: CustomPalette | None
+) -> BrandingProfileResponseV2:
+    response = BrandingProfileResponseV2(schema_version=2, profile=profile, custom_palette=palette)
+    if len(response.model_dump_json().encode("utf-8")) > BODY_LIMIT:
+        raise ApiError(503, "branding_unavailable", "branding profile unavailable")
+    return response
+
+
 def _audit_snapshot(profile: WorkshopBrandProfileRecord) -> dict[str, object]:
     return {
         "location_id": profile.location_id,
         "version": profile.version,
         "palette_id": profile.palette_id,
+        "custom_palette_present": _custom_palette(profile) is not None,
         "logo_sha256": profile.logo_sha256,
         "logo_present": profile.logo_key is not None,
     }
@@ -101,6 +134,15 @@ class BrandingService:
         self.admission.check_expiry(effective)
         return response
 
+    def read_v2(self, principal: Principal, location_id: str) -> BrandingProfileResponseV2:
+        effective, location = self._lock(principal, location_id, "branding.read")
+        profile = self._profile(effective, location_id)
+        response = _versioned(
+            self._response(effective, location, profile), _custom_palette(profile)
+        )
+        self.admission.check_expiry(effective)
+        return response
+
     def put(
         self,
         principal: Principal,
@@ -108,17 +150,53 @@ class BrandingService:
         payload: BrandingPutRequest,
         logo: CanonicalLogo | None,
     ) -> BrandingProfileResponse:
+        return self._put(principal, location_id, payload, logo, custom=None, versioned=False)
+
+    def put_v2(
+        self,
+        principal: Principal,
+        location_id: str,
+        payload: BrandingPutRequestV2,
+        logo: CanonicalLogo | None,
+    ) -> BrandingProfileResponseV2:
+        result = self._put(
+            principal,
+            location_id,
+            payload.profile,
+            logo,
+            custom=payload.custom_palette,
+            versioned=True,
+        )
+        return _versioned(result, payload.custom_palette)
+
+    def _put(
+        self,
+        principal: Principal,
+        location_id: str,
+        payload: BrandingPutRequest,
+        logo: CanonicalLogo | None,
+        *,
+        custom: CustomPalette | None,
+        versioned: bool,
+    ) -> BrandingProfileResponse:
         effective, location = self._lock(principal, location_id, "branding.write")
         profile = self._profile(effective, location_id)
         version = profile.version if profile else 0
         if payload.expected_version != version:
             raise ApiError(409, "branding_version_conflict", "workshop branding has changed")
+        prior_custom = _custom_palette(profile)
+        if not versioned and prior_custom is not None:
+            raise ApiError(
+                409, "branding_upgrade_required", "custom workshop palette requires updated editor"
+            )
         before = _audit_snapshot(profile) if profile else None
         changed = [
             field
             for field in ("display_name", "palette_id")
             if profile is None or getattr(profile, field) != getattr(payload, field)
         ]
+        if prior_custom != custom:
+            changed.append("custom_palette")
         if profile is None or profile.logo_sha256 != (logo.sha256 if logo else None):
             changed.append("logo")
         # Durable immutable bytes precede the SQL reference, strictly after
@@ -139,6 +217,10 @@ class BrandingService:
         profile.schema_version = 1
         profile.version = version + 1
         profile.display_name, profile.palette_id = payload.display_name, payload.palette_id
+        profile.custom_primary = custom.primary if custom else None
+        profile.custom_secondary = custom.secondary if custom else None
+        profile.custom_highlight = custom.highlight if custom else None
+        profile.custom_trim = custom.trim if custom else None
         profile.logo_key = key
         profile.logo_sha256 = logo.sha256 if logo else None
         profile.logo_byte_count = logo.byte_count if logo else None

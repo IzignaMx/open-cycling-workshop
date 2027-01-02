@@ -8,7 +8,12 @@ from sqlalchemy.orm import Session
 
 from cycling_workshop.api.errors import ApiError
 from cycling_workshop.branding.assets import BrandingAssetStore
-from cycling_workshop.branding.schemas import BrandingProfileResponse, BrandingPutRequest
+from cycling_workshop.branding.schemas import (
+    BrandingProfileResponse,
+    BrandingProfileResponseV2,
+    BrandingPutRequest,
+    BrandingPutRequestV2,
+)
 from cycling_workshop.branding.service import BrandingService, decode_logo
 from cycling_workshop.db.dependencies import get_session
 from cycling_workshop.identity.admin_schemas import ScopeId
@@ -17,6 +22,7 @@ from cycling_workshop.identity.dependencies import require_capability
 from cycling_workshop.identity.domain import Principal, authorize
 
 router = APIRouter(prefix="/api/v1/locations", tags=["branding"])
+router_v2 = APIRouter(prefix="/api/v2/locations", tags=["branding"])
 Database = Annotated[Session, Depends(get_session)]
 Admission = Annotated[WriteAdmission, Depends(write_admission)]
 Reader = Annotated[Principal, Depends(require_capability("branding.read"))]
@@ -71,5 +77,33 @@ def put_branding(
     # The bounded subprocess runs before opening the write transaction/locks.
     logo = decode_logo(payload)
     response = _service(request, session, admission).put(principal, location_id, payload, logo)
+    commit_admitted(session, principal, admission)
+    return response
+
+
+@router_v2.get("/{location_id}/branding", response_model=BrandingProfileResponseV2)
+def read_branding_v2(
+    location_id: ScopeId,
+    request: Request,
+    principal: Reader,
+    session: Database,
+    admission: Admission,
+) -> BrandingProfileResponseV2:
+    _preflight(principal, location_id, admission, "branding.read")
+    return _service(request, session, admission).read_v2(principal, location_id)
+
+
+@router_v2.put("/{location_id}/branding", response_model=BrandingProfileResponseV2)
+def put_branding_v2(
+    location_id: ScopeId,
+    payload: BrandingPutRequestV2,
+    request: Request,
+    principal: Writer,
+    session: Database,
+    admission: Admission,
+) -> BrandingProfileResponseV2:
+    _preflight(principal, location_id, admission, "branding.write")
+    logo = decode_logo(payload.profile)
+    response = _service(request, session, admission).put_v2(principal, location_id, payload, logo)
     commit_admitted(session, principal, admission)
     return response
