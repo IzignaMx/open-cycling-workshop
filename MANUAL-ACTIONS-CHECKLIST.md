@@ -10,6 +10,9 @@
 - [ ] Verify the exact candidate through hosted PostgreSQL concurrency,
       migration, asset-aware restore and full CI. Confirm no regression in
       quote/adoption/recovery/readiness gates.
+- [x] Prepare strict client v2 parser and explicit same-origin versioned transport;
+      seven regressions failed on the exact base, 18 focused tests passed on the candidate.
+      No live negotiation, runtime or editor wiring is enabled.
 - [ ] Connect the v2 editor and admitted offline cache to the operational shell;
       verify legacy-client behavior and explicit mixed-server rollout fences
       before deployment. See the
